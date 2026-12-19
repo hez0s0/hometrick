@@ -25,7 +25,7 @@ hometrick/
 ├── AGENTS.md                        # Architecture & cross-repo context
 ├── pyproject.toml                   # Python 3.12+ metadata, dependencies (`pychpp`, `python-dotenv`), pytest config
 ├── hacs.json                        # HACS custom integration manifest
-├── .env.example                     # Template for CHPP_CONSUMER_KEY, CHPP_CONSUMER_SECRET, ACCESS_TOKEN, ACCESS_SECRET, TEAM_ID
+├── .env.example                     # Template for HOMETRICK_PROXY_URL, CHPP_ACCESS_TOKEN, CHPP_ACCESS_TOKEN_SECRET, TEAM_ID
 ├── custom_components/
 │   └── hometrick/
 │       ├── __init__.py              # HA-free top-level or guarded HA imports so CLI can import client.py cleanly

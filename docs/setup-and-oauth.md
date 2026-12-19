@@ -1,12 +1,10 @@
 # CHPP OAuth 1.0a Setup & CLI Usage
 
-## 1. Choose Proxy Mode or Direct Consumer Credentials
+## 1. OAuth Signing Proxy
 
-- **Proxy Mode (no consumer keys required):** Set `HOMETRICK_PROXY_URL` in `.env` (or rely on `DEFAULT_PROXY_URL` when configured). Your OAuth access tokens transit the stateless Scaleway Serverless Functions proxy (EU) in memory to sign CHPP requests and are never stored by the proxy. See [Scaleway Proxy Deployment Guide](proxy-deployment.md) to deploy or self-host your own instance.
-- **Direct Developer Mode:**
-  1. Log in to the [Hattrick CHPP Portal](https://chpp.hattrick.org/).
-  2. Register or open your personal CHPP application (**Desktop / Script**, read-only).
-  3. Copy your **Consumer Key** and **Consumer Secret** (store them in a password manager).
+HomeTrick authenticates via a stateless OAuth 1.0a signing proxy (Scaleway Serverless Functions, EU) so no CHPP Consumer Key or Secret is required. Your OAuth access tokens transit the proxy in memory to sign CHPP requests and are never stored by the proxy.
+
+See the [Scaleway Proxy Deployment Guide](proxy-deployment.md) if you want to deploy or self-host your own instance.
 
 ## 2. Set Up Python Environment
 
@@ -42,15 +40,11 @@ cp .env.example .env
 
 *(In PowerShell, `cp` is an alias for `Copy-Item`.)*
 
-Set either `HOMETRICK_PROXY_URL` (proxy mode) or your direct consumer credentials in `.env`:
+`HOMETRICK_PROXY_URL` is preconfigured by default via `DEFAULT_PROXY_URL`. Override it in `.env` only if self-hosting:
 
 ```dotenv
-# Proxy mode (preconfigured by default via DEFAULT_PROXY_URL; override here if self-hosting):
+# Stateless OAuth signing proxy (override here only if self-hosting):
 HOMETRICK_PROXY_URL=https://hometrickokxtq32r-hometrick-proxy.functions.fnc.fr-par.scw.cloud
-
-# Or direct developer mode:
-# CHPP_CONSUMER_KEY=your_consumer_key
-# CHPP_CONSUMER_SECRET=your_consumer_secret
 
 TEAM_ID=0
 HATTRICK_TIMEZONE=Europe/Amsterdam

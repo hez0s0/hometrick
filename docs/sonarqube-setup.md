@@ -12,7 +12,7 @@ This repository runs SonarQube Cloud analysis via GitHub Actions ([.github/workf
 ## 1. Bind the GitHub Repository in SonarQube Cloud
 
 1. Log in to [SonarQube Cloud](https://sonarcloud.io/).
-2. Click **`+`** (top right) -> **Analyze new project** and import `ht-ha-bridge` from GitHub (or delete any old unbound manual project with the same key first so it binds cleanly to GitHub for native PR decoration).
+2. Click **`+`** (top right) -> **Analyze new project** and import `hometrick` from GitHub (or delete any old unbound manual project with the same key first so it binds cleanly to GitHub for native PR decoration).
 3. In the project's **Administration** -> **Analysis Method**, disable **Automatic Analysis** so it does not conflict with GitHub Actions CI scans.
 
 ## 2. Add `SONAR_TOKEN` to GitHub Secrets
@@ -43,7 +43,7 @@ Print all open SonarQube Cloud issues to the console (no token is printed):
 
 ```powershell
 $env:SONAR_TOKEN = "<your-token>"
-$r = Invoke-RestMethod "https://sonarcloud.io/api/issues/search?componentKeys=hez0s0_ht-ha-bridge&resolved=false&ps=100" -Headers @{ Authorization = "Bearer $env:SONAR_TOKEN" }
+$r = Invoke-RestMethod "https://sonarcloud.io/api/issues/search?componentKeys=hez0s0_hometrick&resolved=false&ps=100" -Headers @{ Authorization = "Bearer $env:SONAR_TOKEN" }
 "Total: $($r.total)"
 $r.issues | ForEach-Object { "$($_.severity) | $($_.rule) | $($_.component.Split(':')[1]):$($_.line) | $($_.message)" }
 ```

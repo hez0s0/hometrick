@@ -243,7 +243,7 @@ class HattrickClient:
         team_id: int | None = None,
         include_live: bool | None = None,
     ) -> dict[str, Any]:
-        """Fetch consolidated status matching the `sensor.hattrick_status` contract."""
+        """Fetch consolidated status matching the `sensor.hometrick_status` contract."""
         now = self._now()
         team_details, team = self._resolve_team(team_id)
         resolved_team_id = int(team.id)

@@ -1,13 +1,13 @@
 # Markdown Exports & CHPP API Reference
 
-This document maps every section in the generated Markdown dossiers (`exports/*.md`) to the extracted fields and the underlying **Hattrick CHPP XML endpoints** (via `pychpp`) implemented in [`custom_components/hattrick/reports/`](../custom_components/hattrick/reports/fetch.py) (invoked via [`client.py`](../custom_components/hattrick/client.py)).
+This document maps every section in the generated Markdown dossiers (`exports/*.md`) to the extracted fields and the underlying **Hattrick CHPP XML endpoints** (via `pychpp`) implemented in [`custom_components/hometrick/reports/`](../custom_components/hometrick/reports/fetch.py) (invoked via [`client.py`](../custom_components/hometrick/client.py)).
 
 ## Overview & Rate-Limit Design
 
 | Dossier | Trigger | Default in HA? | Purpose |
 | :--- | :--- | :--- | :--- |
-| `01_squad_and_training.md` | `cli.export_md` / `hattrick.export_markdown` | Yes (on post-match `LIVE` -> `FINISHED` or manual service call) | Squad skills, traits, training, finances, staff, arena, fans, Youth Academy |
-| `02_next_match_scouting.md` | `cli.export_md` / `hattrick.export_markdown` | Yes | Upcoming fixture, submitted orders, sector comparison, recent 5 matches for both clubs |
+| `01_squad_and_training.md` | `cli.export_md` / `hometrick.export_markdown` | Yes (on post-match `LIVE` -> `FINISHED` or manual service call) | Squad skills, traits, training, finances, staff, arena, fans, Youth Academy |
+| `02_next_match_scouting.md` | `cli.export_md` / `hometrick.export_markdown` | Yes | Upcoming fixture, submitted orders, sector comparison, recent 5 matches for both clubs |
 | `03_series_and_strategy.md` | `cli.export_md --series` (`include_series=True`) | No (opt-in) | Series standings, full schedule, all 8 clubs' squad TSI/wages, club transfer totals |
 
 All heavy dossier endpoints are called **only** inside `HattrickClient.export_markdown()`, never inside the Home Assistant 15-minute / 60-second `fetch_status()` poll loop.
@@ -54,7 +54,7 @@ All heavy dossier endpoints are called **only** inside `HattrickClient.export_ma
 
 ---
 
-## 4. Home Assistant `sensor.hattrick_status` (`fetch_status()`)
+## 4. Home Assistant `sensor.hometrick_status` (`fetch_status()`)
 
 For completeness, the periodic Home Assistant sensor uses a minimal set of endpoints:
 

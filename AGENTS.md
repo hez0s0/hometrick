@@ -2,7 +2,7 @@
 
 This repository contains a pure **Python 3.12+** **HACS Custom Integration** and standalone **CLI Markdown Exporter** connecting to the **Hattrick CHPP API** (OAuth 1.0a via `pychpp`) to:
 1. **Generate AI-Ready Markdown Dossiers** (squad skills, training progression, economy, and opponent tactical scouting) for LLM analysis.
-2. **Run Natively Inside Home Assistant** via `custom_components/hattrick/` (`DataUpdateCoordinator` exposing `sensor.hattrick_status` with dynamic 15m idle / 60s live match polling — zero extra containers).
+2. **Run Natively Inside Home Assistant** via `custom_components/hometrick/` (`DataUpdateCoordinator` exposing `sensor.hometrick_status` with dynamic 15m idle / 60s live match polling — zero extra containers).
 
 ---
 
@@ -12,16 +12,16 @@ This repository contains a pure **Python 3.12+** **HACS Custom Integration** and
 | :--- | :--- | :--- |
 | **Runtime** | Home Assistant (Python 3.12+) | Pure Python HACS integration; no cross-compilation or extra container |
 | **Timezone** | Home Assistant local timezone (`zoneinfo`, e.g., `Europe/Amsterdam`) | All match kickoffs & timers normalised to local time |
-| **HA Deployment Path** | `<ha-config>/custom_components/hattrick/` | Installed via HACS or copied manually, then restart Home Assistant |
+| **HA Deployment Path** | `<ha-config>/custom_components/hometrick/` | Installed via HACS or copied manually, then restart Home Assistant |
 | **Secrets Policy** | Stored securely outside git | HA stores OAuth tokens in `.storage/core.config_entries`; PC CLI loads `.env` |
-| **Dashboard UI** | Lovelace dashboard (`examples/dashboards/hattrick_dashboard.yaml`) | Consumes `sensor.hattrick_status` attributes directly |
+| **Dashboard UI** | Lovelace dashboard (`examples/dashboards/hometrick_dashboard.yaml`) | Consumes `sensor.hometrick_status` attributes directly |
 
 ---
 
 ## 🏛️ Python Project Layout & Architecture
 
 ```text
-ht-ha-bridge/
+hometrick/
 ├── AGENTS.md                        # Architecture & cross-repo context
 ├── pyproject.toml                   # Python 3.12+ metadata, dependencies (`pychpp`, `python-dotenv`), pytest config
 ├── hacs.json                        # HACS custom integration manifest
@@ -31,7 +31,7 @@ ht-ha-bridge/
 │       ├── __init__.py              # HA-free top-level or guarded HA imports so CLI can import client.py cleanly
 │       ├── auth.py                  # CHPP OAuth 1.0a PIN-flow helpers (`get_auth_url`, `exchange_pin`)
 │       ├── formatting.py            # Lookup tables, constants, and pure formatting/date helpers
-│       ├── client.py                # Shared `HattrickClient`, `sensor.hattrick_status` state builder & re-exports
+│       ├── client.py                # Shared `HattrickClient`, `sensor.hometrick_status` state builder & re-exports
 │       └── reports/                 # Dossier CHPP fetching (`fetch.py`) and Markdown renderers (`squad.py`, `scouting.py`, `series.py`)
 ├── cli/
 │   ├── auth_cli.py                  # Interactive OAuth 1.0a PIN exchange for local `.env`
@@ -52,7 +52,7 @@ ht-ha-bridge/
    * Never poll Hattrick's `live` endpoint (`xml_live`) when no match is active or imminent (`kickoff - 5m`).
    * Home Assistant `DataUpdateCoordinator` polls every **15 minutes** when idle/scheduled and switches to **60 seconds** only while a match is live.
 2. **CLI / Home Assistant Decoupling:**
-   * `custom_components/hattrick/client.py`, `auth.py`, `formatting.py`, and `reports/` must never import `homeassistant`, so `cli/auth_cli.py`, `cli/export_md.py`, and `pytest` run on any PC without Home Assistant installed.
+   * `custom_components/hometrick/client.py`, `auth.py`, `formatting.py`, and `reports/` must never import `homeassistant`, so `cli/auth_cli.py`, `cli/export_md.py`, and `pytest` run on any PC without Home Assistant installed.
 3. **Zero-Knowledge Credentials (CRITICAL):**
    * **NEVER** read `.env` or any other file that might contain secrets (tokens, keys, `.storage/*`).
    * **NEVER** ask the user for licence keys, consumer keys/secrets, OAuth tokens, or similar credentials.

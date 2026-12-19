@@ -1,13 +1,13 @@
-title: Hattrick
+title: HomeTrick
 views:
   - title: Matchday & Club
-    path: hattrick
+    path: hometrick
     icon: mdi:soccer
     cards:
       - type: markdown
         title: Club, Economy & Training
         content: |
-          {% set s = 'sensor.hattrick_status' -%}
+          {% set s = 'sensor.hometrick_status' -%}
           {% set state = states(s) -%}
           {% set team = state_attr(s, 'team_name') or 'Hattrick Club' -%}
           {% set team_id = state_attr(s, 'team_id') -%}
@@ -46,13 +46,13 @@ views:
       - type: conditional
         conditions:
           - condition: state
-            entity: sensor.hattrick_status
+            entity: sensor.hometrick_status
             state: LIVE
         card:
           type: markdown
           title: Live Match
           content: |
-            {% set live = state_attr('sensor.hattrick_status', 'live') or {} -%}
+            {% set live = state_attr('sensor.hometrick_status', 'live') or {} -%}
             {% set events = live.get('events') or [] -%}
             ## {{ live.get('home_team', 'Home') }} {{ live.get('home_goals', 0) }} - {{ live.get('away_goals', 0) }} {{ live.get('away_team', 'Away') }}
             **Minute {{ live.get('minute', 0) }}'**{% if live.get('match_id') %} · Match `#{{ live.get('match_id') }}`{% endif %}
@@ -72,7 +72,7 @@ views:
       - type: markdown
         title: Next Match
         content: |
-          {% set nm = state_attr('sensor.hattrick_status', 'next_match') -%}
+          {% set nm = state_attr('sensor.hometrick_status', 'next_match') -%}
           {% if nm -%}
           {% set venue = 'Home' if nm.get('is_home') else 'Away' -%}
           ### vs {{ nm.get('opponent_name', 'TBD') }} ({{ venue }})
@@ -90,13 +90,13 @@ views:
       - type: conditional
         conditions:
           - condition: state
-            entity: sensor.hattrick_status
+            entity: sensor.hometrick_status
             state: FINISHED
         card:
           type: markdown
           title: Last Match Result
           content: |
-            {% set live = state_attr('sensor.hattrick_status', 'live') or {} -%}
+            {% set live = state_attr('sensor.hometrick_status', 'live') or {} -%}
             {% set events = live.get('events') or [] -%}
             ### {{ live.get('home_team', 'Home') }} {{ live.get('home_goals', 0) }} - {{ live.get('away_goals', 0) }} {{ live.get('away_team', 'Away') }}
             {% if live.get('match_id') %}Match `#{{ live.get('match_id') }}`{% endif %}
@@ -116,7 +116,7 @@ views:
       - type: markdown
         title: League Standings
         content: |
-          {% set s = 'sensor.hattrick_status' -%}
+          {% set s = 'sensor.hometrick_status' -%}
           {% set my_id = state_attr(s, 'team_id') -%}
           {% set table = state_attr(s, 'league_table') or [] -%}
           {% if table -%}
@@ -134,18 +134,18 @@ views:
       - type: entities
         title: Integration & Reports
         entities:
-          - entity: sensor.hattrick_status
-            name: Hattrick Status
+          - entity: sensor.hometrick_status
+            name: HomeTrick Status
           - type: attribute
-            entity: sensor.hattrick_status
+            entity: sensor.hometrick_status
             attribute: team_id
             name: Team ID
           - type: attribute
-            entity: sensor.hattrick_status
+            entity: sensor.hometrick_status
             attribute: last_updated
             name: Last Sync
           - type: call-service
             name: Export Markdown Dossiers
             icon: mdi:file-document-arrow-right
             action_name: Export
-            service: hattrick.export_markdown
+            service: hometrick.export_markdown

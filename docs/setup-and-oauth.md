@@ -88,7 +88,7 @@ The integration runs natively inside Home Assistant's Python event loop — no s
 - **Via HACS:** Add this repository as a custom repository (Category: **Integration**), download **Hattrick**, and restart Home Assistant.
 - **Manual deploy during development:**
   ```bash
-  scp -r custom_components/hattrick <user>@<ha-host>:<ha-config>/custom_components/
+  scp -r custom_components/hometrick <user>@<ha-host>:<ha-config>/custom_components/
   ```
   Then restart Home Assistant.
 - **OAuth in Home Assistant:** Go to **Settings -> Devices & Services -> Add Integration -> Hattrick** and complete the PIN flow in the UI ConfigFlow (tokens are stored automatically in Home Assistant's `.storage/core.config_entries`).

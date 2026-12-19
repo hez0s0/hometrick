@@ -1,4 +1,4 @@
-"""DataUpdateCoordinator for Hattrick with dynamic live polling and bus events."""
+"""DataUpdateCoordinator for HomeTrick with dynamic live polling and bus events."""
 
 from __future__ import annotations
 
@@ -118,7 +118,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         ]
 
     def _dispatch_live_events(self, state: str, live: dict[str, Any]) -> None:
-        """Fire `hattrick_match_event` bus events for unseen live match events."""
+        """Fire `hometrick_match_event` bus events for unseen live match events."""
         match_id = int(live.get("match_id", 0) or 0)
         # Reset event watermark whenever a different match starts.
         if match_id and match_id != self._last_live_match_id:

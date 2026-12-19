@@ -1,7 +1,7 @@
-"""Hattrick HACS integration entry point.
+"""HomeTrick HACS integration entry point.
 
 Top-level imports stay free of Home Assistant modules so standalone CLI scripts
-can import `custom_components.hattrick.client` without Home Assistant installed.
+can import `custom_components.hometrick.client` without Home Assistant installed.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 
 
 async def _async_handle_export_markdown(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle the hattrick.export_markdown service call."""
+    """Handle the hometrick.export_markdown service call."""
     data = call.data or {}
     output_dir = data.get("output_dir")
     target_team_id = data.get("team_id")
@@ -39,7 +39,7 @@ async def _async_handle_export_markdown(hass: HomeAssistant, call: ServiceCall) 
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Hattrick from a config entry."""
+    """Set up HomeTrick from a config entry."""
     from .coordinator import HattrickDataUpdateCoordinator
 
     data = entry.data
@@ -71,7 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload a Hattrick config entry."""
+    """Unload a HomeTrick config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
         domain_data: dict[str, Any] = hass.data.get(DOMAIN, {})

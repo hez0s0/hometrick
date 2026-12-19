@@ -10,13 +10,13 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 from zoneinfo import ZoneInfo
 
-from custom_components.hattrick.client import HattrickClient
-from custom_components.hattrick.i18n import SUPPORTED_LANGS, build_translator, resolve_language
-from custom_components.hattrick.reports.scouting import render_scouting_markdown
-from custom_components.hattrick.reports.series import render_series_markdown
-from custom_components.hattrick.reports.squad import render_squad_markdown
+from custom_components.hometrick.client import HattrickClient
+from custom_components.hometrick.i18n import SUPPORTED_LANGS, build_translator, resolve_language
+from custom_components.hometrick.reports.scouting import render_scouting_markdown
+from custom_components.hometrick.reports.series import render_series_markdown
+from custom_components.hometrick.reports.squad import render_squad_markdown
 
-_COMPONENT_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "hattrick"
+_COMPONENT_DIR = Path(__file__).resolve().parent.parent / "custom_components" / "hometrick"
 _PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]+\}")
 
 

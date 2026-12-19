@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from cli import auth_cli, export_md
-from custom_components.hattrick.client import (
+from custom_components.hometrick.client import (
     HattrickClient,
     classify_event_type,
     exchange_pin,
@@ -19,15 +19,15 @@ from custom_components.hattrick.client import (
     get_auth_url,
     hattrick_season_week,
 )
-from custom_components.hattrick.formatting import (
+from custom_components.hometrick.formatting import (
     _format_health_and_cards,
     _select_team,
     _to_datetime,
 )
-from custom_components.hattrick.reports.fetch import _fetch_match_orders
-from custom_components.hattrick.reports.scouting import render_scouting_markdown
-from custom_components.hattrick.reports.series import render_series_markdown
-from custom_components.hattrick.reports.squad import render_squad_markdown
+from custom_components.hometrick.reports.fetch import _fetch_match_orders
+from custom_components.hometrick.reports.scouting import render_scouting_markdown
+from custom_components.hometrick.reports.series import render_series_markdown
+from custom_components.hometrick.reports.squad import render_squad_markdown
 
 TZ = ZoneInfo("Europe/Amsterdam")
 
@@ -346,7 +346,7 @@ def _make_mock_chpp(
 
 
 def test_oauth_helpers_normalise_tokens():
-    with patch("custom_components.hattrick.auth.CHPP") as mock_cls:
+    with patch("custom_components.hometrick.auth.CHPP") as mock_cls:
         client_instance = mock_cls.return_value
         client_instance.get_auth.return_value = {
             "oauth_token": "req_tok",
@@ -1173,7 +1173,7 @@ def test_scouting_sector_deltas_away_fixture_and_squad_sorting():
 
 def test_auth_client_and_cli_error_paths(monkeypatch):
     # 1. Incomplete OAuth responses raise RuntimeError
-    with patch("custom_components.hattrick.auth.CHPP") as mock_cls:
+    with patch("custom_components.hometrick.auth.CHPP") as mock_cls:
         inst = mock_cls.return_value
         inst.get_auth.return_value = {}
         with pytest.raises(RuntimeError):
@@ -1231,8 +1231,8 @@ def test_auth_client_and_cli_error_paths(monkeypatch):
 
 
 def test_scouting_filters_non_hattrick_matches_and_guards_team_mismatch():
-    from custom_components.hattrick.formatting import partition_matches
-    from custom_components.hattrick.reports.fetch import _build_match_snapshot, _recent_finished_matches
+    from custom_components.hometrick.formatting import partition_matches
+    from custom_components.hometrick.reports.fetch import _build_match_snapshot, _recent_finished_matches
 
     ht_match = SimpleNamespace(
         id=776194114,
@@ -1274,7 +1274,7 @@ def test_scouting_filters_non_hattrick_matches_and_guards_team_mismatch():
 
 def test_youth_promote_in_reads_raw_xml_and_avoids_bool():
     import xml.etree.ElementTree as ElementTree
-    from custom_components.hattrick.reports.squad import _format_promote_in
+    from custom_components.hometrick.reports.squad import _format_promote_in
 
     with_days = SimpleNamespace(
         can_be_promoted_in=False,
@@ -1294,7 +1294,7 @@ def test_youth_promote_in_reads_raw_xml_and_avoids_bool():
 
 
 def test_scouting_filters_stale_matches_and_renders_last_match_review(tmp_path):
-    from custom_components.hattrick.reports.fetch import _build_match_snapshot, _recent_finished_matches
+    from custom_components.hometrick.reports.fetch import _build_match_snapshot, _recent_finished_matches
 
     now = datetime(2026, 12, 5, 20, 0, tzinfo=TZ)
     recent_match = SimpleNamespace(
@@ -1511,8 +1511,8 @@ def test_scouting_filters_stale_matches_and_renders_last_match_review(tmp_path):
 
 
 def test_last_match_review_fallback_events_when_event_list_empty():
-    from custom_components.hattrick.i18n import default_translator
-    from custom_components.hattrick.reports.fetch import _build_last_match_review
+    from custom_components.hometrick.i18n import default_translator
+    from custom_components.hometrick.reports.fetch import _build_last_match_review
 
     translator = default_translator()
     match_data = SimpleNamespace(
@@ -1541,7 +1541,7 @@ def test_last_match_review_fallback_events_when_event_list_empty():
 
 
 def test_fetch_lineup_roles_uses_starting_lineup_and_tracks_changes():
-    from custom_components.hattrick.reports.fetch import _fetch_lineup_roles
+    from custom_components.hometrick.reports.fetch import _fetch_lineup_roles
 
     chpp = MagicMock()
     chpp.xml_match_lineup.return_value = SimpleNamespace(

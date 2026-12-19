@@ -8,8 +8,8 @@ import sys
 
 from dotenv import load_dotenv
 
-from custom_components.hattrick.client import DEFAULT_TIMEZONE, HattrickClient
-from custom_components.hattrick.i18n import SUPPORTED_LANGS
+from custom_components.hometrick.client import DEFAULT_TIMEZONE, HattrickClient
+from custom_components.hometrick.i18n import SUPPORTED_LANGS
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -7,7 +7,7 @@ import sys
 
 from dotenv import load_dotenv
 
-from custom_components.hattrick.client import exchange_pin, get_auth_url
+from custom_components.hometrick.client import exchange_pin, get_auth_url
 
 
 def main() -> int:

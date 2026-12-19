@@ -4,13 +4,13 @@ export_markdown:
   fields:
     output_dir:
       name: Output Directory
-      description: Optional target directory (defaults to /config/exports/hattrick).
-      example: "/config/exports/hattrick"
+      description: Optional target directory (defaults to /config/exports/hometrick).
+      example: "/config/exports/hometrick"
       selector:
         text:
     team_id:
       name: Team ID
-      description: Optional team ID to export (defaults to all configured Hattrick entries).
+      description: Optional team ID to export (defaults to all configured HomeTrick entries).
       selector:
         number:
           mode: box

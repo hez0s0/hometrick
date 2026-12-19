@@ -1,10 +1,10 @@
-"""Constants for the Hattrick Home Assistant integration."""
+"""Constants for the HomeTrick Home Assistant integration."""
 
 from __future__ import annotations
 
 from datetime import timedelta
 
-DOMAIN = "hattrick"
+DOMAIN = "hometrick"
 PLATFORMS = ["sensor"]
 
 CONF_CONSUMER_KEY = "consumer_key"
@@ -23,9 +23,9 @@ POLL_INTERVAL_IDLE = timedelta(minutes=15)
 POLL_INTERVAL_LIVE = timedelta(seconds=60)
 PRE_MATCH_WINDOW_HOURS = 5.0 / 60.0
 
-EVENT_MATCH_EVENT = "hattrick_match_event"
+EVENT_MATCH_EVENT = "hometrick_match_event"
 SERVICE_EXPORT_MARKDOWN = "export_markdown"
-DEFAULT_EXPORT_SUBDIR = ("exports", "hattrick")
+DEFAULT_EXPORT_SUBDIR = ("exports", "hometrick")
 
 STATUS_ATTRIBUTES = (
     "team_name",

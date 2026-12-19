@@ -1,4 +1,4 @@
-"""Sensor platform exposing `sensor.hattrick_status`."""
+"""Sensor platform exposing `sensor.hometrick_status`."""
 
 from __future__ import annotations
 
@@ -19,15 +19,15 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up Hattrick sensors from a config entry."""
+    """Set up HomeTrick sensors from a config entry."""
     coordinator: HattrickDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([HattrickStatusSensor(coordinator, entry)])
 
 
 class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], SensorEntity):
-    """Primary Hattrick club & match status sensor (`sensor.hattrick_status`)."""
+    """Primary HomeTrick club & match status sensor (`sensor.hometrick_status`)."""
 
-    _attr_name = "Hattrick Status"
+    _attr_name = "HomeTrick Status"
     _attr_icon = "mdi:soccer"
 
     def __init__(
@@ -38,7 +38,7 @@ class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], Sen
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry.entry_id}_status"
         # Pinned to match the Lovelace dashboard card contract.
-        self.entity_id = "sensor.hattrick_status"
+        self.entity_id = "sensor.hometrick_status"
 
     @property
     def native_value(self) -> str:

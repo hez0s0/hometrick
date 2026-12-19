@@ -1,5 +1,5 @@
 blueprint:
-  name: Hattrick Matchday Radio (TTS + Optional LLM)
+  name: HomeTrick Matchday Radio (TTS + Optional LLM)
   description: >
     Announces live Hattrick match events over a Home Assistant media player
     using TTS. Optionally rewrites raw match events into short live radio
@@ -7,9 +7,9 @@ blueprint:
   domain: automation
   input:
     status_sensor:
-      name: Hattrick Status Sensor
-      description: The sensor created by the Hattrick integration.
-      default: sensor.hattrick_status
+      name: HomeTrick Status Sensor
+      description: The sensor created by the HomeTrick integration.
+      default: sensor.hometrick_status
       selector:
         entity:
           domain: sensor
@@ -67,7 +67,7 @@ variables:
 
 trigger:
   - platform: event
-    event_type: hattrick_match_event
+    event_type: hometrick_match_event
 
 condition:
   - condition: template

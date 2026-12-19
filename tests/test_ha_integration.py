@@ -178,19 +178,19 @@ def ha_modules():
     stubs = _build_ha_stubs()
     saved = {name: sys.modules.get(name) for name in stubs}
     ha_targets = [
-        "custom_components.hattrick.coordinator",
-        "custom_components.hattrick.sensor",
-        "custom_components.hattrick.config_flow",
+        "custom_components.hometrick.coordinator",
+        "custom_components.hometrick.sensor",
+        "custom_components.hometrick.config_flow",
     ]
     saved_targets = {name: sys.modules.get(name) for name in ha_targets}
     try:
         sys.modules.update(stubs)
         for name in ha_targets:
             sys.modules.pop(name, None)
-        coordinator_mod = importlib.import_module("custom_components.hattrick.coordinator")
-        sensor_mod = importlib.import_module("custom_components.hattrick.sensor")
-        config_flow_mod = importlib.import_module("custom_components.hattrick.config_flow")
-        init_mod = importlib.import_module("custom_components.hattrick")
+        coordinator_mod = importlib.import_module("custom_components.hometrick.coordinator")
+        sensor_mod = importlib.import_module("custom_components.hometrick.sensor")
+        config_flow_mod = importlib.import_module("custom_components.hometrick.config_flow")
+        init_mod = importlib.import_module("custom_components.hometrick")
         yield SimpleNamespace(
             coordinator=coordinator_mod,
             sensor=sensor_mod,
@@ -334,7 +334,7 @@ def test_coordinator_dynamic_polling_events_and_post_match_export(ha_modules):
     assert coordinator.update_interval == timedelta(seconds=60)
     assert len(hass.fired_events) == 1
     event_name, event_data = hass.fired_events[0]
-    assert event_name == "hattrick_match_event"
+    assert event_name == "hometrick_match_event"
     assert event_data["type"] == "GOAL"
     assert event_data["text"] == "Jan Jansen scores 1-0!"
     assert event_data["home_goals"] == 1
@@ -352,10 +352,10 @@ def test_coordinator_dynamic_polling_events_and_post_match_export(ha_modules):
     assert hass.fired_events[1][1]["minute"] == 44
     client.export_markdown.assert_not_called()
 
-    # 6. LIVE -> FINISHED transition -> 15m + automatic Markdown export to /config/exports/hattrick
+    # 6. LIVE -> FINISHED transition -> 15m + automatic Markdown export to /config/exports/hometrick
     asyncio.run(coordinator._async_update_data())
     assert coordinator.update_interval == timedelta(minutes=15)
-    client.export_markdown.assert_called_once_with(Path("/config/exports/hattrick"))
+    client.export_markdown.assert_called_once_with(Path("/config/exports/hometrick"))
 
 
 def test_sensor_entity_id_state_and_dashboard_attributes(ha_modules):
@@ -367,7 +367,7 @@ def test_sensor_entity_id_state_and_dashboard_attributes(ha_modules):
 
     sensor = ha_modules.sensor.HattrickStatusSensor(coordinator, entry)
 
-    assert sensor.entity_id == "sensor.hattrick_status"
+    assert sensor.entity_id == "sensor.hometrick_status"
     assert sensor.native_value == "SCHEDULED"
     attributes = sensor.extra_state_attributes
     assert set(attributes.keys()) == {
@@ -469,14 +469,14 @@ def test_async_setup_entry_registers_export_service_and_unloads(ha_modules):
 
         assert asyncio.run(ha_modules.init.async_setup_entry(hass, entry)) is True
         assert hass.forwarded_platforms == ["sensor"]
-        assert hass.services.has_service("hattrick", "export_markdown")
+        assert hass.services.has_service("hometrick", "export_markdown")
 
-        handler = hass._services[("hattrick", "export_markdown")]
+        handler = hass._services[("hometrick", "export_markdown")]
         asyncio.run(handler(SimpleNamespace(data={"output_dir": "/tmp/out"})))
         client_inst.export_markdown.assert_called_once_with(Path("/tmp/out"))
 
         assert asyncio.run(ha_modules.init.async_unload_entry(hass, entry)) is True
-        assert not hass.services.has_service("hattrick", "export_markdown")
+        assert not hass.services.has_service("hometrick", "export_markdown")
 
 
 def test_config_flow_manual_step_and_error_paths(ha_modules, monkeypatch):
@@ -599,7 +599,7 @@ def test_export_service_filters_by_team_id_and_forwards_language(ha_modules):
     client1.team_id = 111
     client2 = MagicMock()
     client2.team_id = 222
-    hass.data["hattrick"] = {
+    hass.data["hometrick"] = {
         "entry_1": ha_modules.coordinator.HattrickDataUpdateCoordinator(hass, client1),
         "entry_2": ha_modules.coordinator.HattrickDataUpdateCoordinator(hass, client2),
     }
@@ -615,7 +615,7 @@ def test_sensor_setup_entry_and_none_data_fallback(ha_modules):
     hass = _FakeHass()
     coord = ha_modules.coordinator.HattrickDataUpdateCoordinator(hass, MagicMock())
     coord.data = None
-    hass.data["hattrick"] = {"entry_1": coord}
+    hass.data["hometrick"] = {"entry_1": coord}
 
     added: list[Any] = []
     asyncio.run(ha_modules.sensor.async_setup_entry(hass, SimpleNamespace(entry_id="entry_1"), added.extend))

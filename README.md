@@ -1,4 +1,4 @@
-# ⚽ Hattrick for Home Assistant (`ht-ha-bridge`)
+# ⚽ HomeTrick — Hattrick for Home Assistant (`hometrick`)
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1.0%2B-41BDF5.svg)
@@ -8,16 +8,16 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 > 📸 **Screenshot Placeholder — Dashboard & Live Match HUD**
 > _Add a screenshot of the Lovelace dashboard card here (e.g., `docs/images/dashboard-preview.png`)._
-<!-- ![Hattrick Lovelace Dashboard](https://raw.githubusercontent.com/hez0s0/ht-ha-bridge/main/docs/images/dashboard-preview.png) -->
+<!-- ![Hattrick Lovelace Dashboard](https://raw.githubusercontent.com/hez0s0/hometrick/main/docs/images/dashboard-preview.png) -->
 
 ---
 
 ## ✨ Features
 
-- **Smart Match Polling (`sensor.hattrick_status`)** — Polls every **15 minutes** when idle and automatically switches to **60 seconds** during live matches.
-- **Live Match Events (`hattrick_match_event`)** — Fires `GOAL`, `CARD`, `INJURY`, and `INFO` events for Home Assistant automations and notifications.
+- **Smart Match Polling (`sensor.hometrick_status`)** — Polls every **15 minutes** when idle and automatically switches to **60 seconds** during live matches.
+- **Live Match Events (`hometrick_match_event`)** — Fires `GOAL`, `CARD`, `INJURY`, and `INFO` events for Home Assistant automations and notifications.
 - **Matchday Radio Blueprint** — Included TTS + optional LLM commentary blueprint that announces live match events on your media players.
-- **Automated Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and optional `03_series_and_strategy.md` after matches (`LIVE -> FINISHED`) or on demand via `hattrick.export_markdown` / CLI.
+- **Automated Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and optional `03_series_and_strategy.md` after matches (`LIVE -> FINISHED`) or on demand via `hometrick.export_markdown` / CLI.
 - **Multi-language (i18n)** — Supports **English (`en`)**, **Spanish (`es`)**, and **Dutch (`nl`)**. Game terms are auto-detected from your Hattrick account via CHPP `translations.xml`, with optional overrides (`--lang` / `HATTRICK_LANG` / service `language`).
 
 ---
@@ -25,7 +25,7 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 ## 📦 Installation (HACS)
 
 1. Open **HACS** in Home Assistant → **Integrations** → **⋮** (top right) → **Custom repositories**.
-2. Add `https://github.com/hez0s0/ht-ha-bridge` with category **Integration**.
+2. Add `https://github.com/hez0s0/hometrick` with category **Integration**.
 3. Search for **Hattrick** and click **Download**.
 4. Restart Home Assistant.
 
@@ -39,7 +39,7 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 > 📸 **Screenshot Placeholder — Config Flow & OAuth Setup**
 > _Add a screenshot of the Home Assistant config flow / OAuth PIN step here (e.g., `docs/images/config-flow.png`)._
-<!-- ![Hattrick Config Flow](https://raw.githubusercontent.com/hez0s0/ht-ha-bridge/main/docs/images/config-flow.png) -->
+<!-- ![Hattrick Config Flow](https://raw.githubusercontent.com/hez0s0/hometrick/main/docs/images/config-flow.png) -->
 
 ---
 
@@ -47,9 +47,9 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 | Type | Name | Description |
 | :--- | :--- | :--- |
-| **Sensor** | `sensor.hattrick_status` | Current match state, kickoff times, live score, and club status attributes. |
-| **Event** | `hattrick_match_event` | Fired during live matches with `GOAL`, `CARD`, `INJURY`, or `INFO` payloads. |
-| **Service** | `hattrick.export_markdown` | Generates Markdown squad, scouting, and optional series reports on demand (supports `language` override). |
+| **Sensor** | `sensor.hometrick_status` | Current match state, kickoff times, live score, and club status attributes. |
+| **Event** | `hometrick_match_event` | Fired during live matches with `GOAL`, `CARD`, `INJURY`, or `INFO` payloads. |
+| **Service** | `hometrick.export_markdown` | Generates Markdown squad, scouting, and optional series reports on demand (supports `language` override). |
 
 ---
 
@@ -57,12 +57,12 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 Ready-to-use templates using only native Home Assistant features:
 
-- **Stock Lovelace Dashboard:** [`examples/dashboards/hattrick_dashboard.yaml`](examples/dashboards/hattrick_dashboard.yaml) — Built with standard cards (`markdown`, `conditional`, `entities`). Create a new dashboard in HA, open **Edit → Raw configuration editor**, and paste the file contents.
-- **Matchday Radio (TTS + Optional LLM):** [`blueprints/automation/hattrick_matchday_radio.yaml`](blueprints/automation/hattrick_matchday_radio.yaml) — Listens for `hattrick_match_event`, filters by event type, optionally rewrites the commentary via any HA Conversation/LLM agent (`conversation.process`), and speaks it via `tts.speak` on your `media_player`.
+- **Stock Lovelace Dashboard:** [`examples/dashboards/hometrick_dashboard.yaml`](examples/dashboards/hometrick_dashboard.yaml) — Built with standard cards (`markdown`, `conditional`, `entities`). Create a new dashboard in HA, open **Edit → Raw configuration editor**, and paste the file contents.
+- **Matchday Radio (TTS + Optional LLM):** [`blueprints/automation/hometrick_matchday_radio.yaml`](blueprints/automation/hometrick_matchday_radio.yaml) — Listens for `hometrick_match_event`, filters by event type, optionally rewrites the commentary via any HA Conversation/LLM agent (`conversation.process`), and speaks it via `tts.speak` on your `media_player`.
 
 > 📸 **Screenshot Placeholder — Markdown Report Output**
 > _Add a screenshot or preview of a generated Markdown report (`01_squad_and_training.md` or `02_next_match_scouting.md`) here (e.g., `docs/images/markdown-report.png`)._
-<!-- ![Markdown Report Preview](https://raw.githubusercontent.com/hez0s0/ht-ha-bridge/main/docs/images/markdown-report.png) -->
+<!-- ![Markdown Report Preview](https://raw.githubusercontent.com/hez0s0/hometrick/main/docs/images/markdown-report.png) -->
 
 ---
 
@@ -124,8 +124,8 @@ Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-i
 ## 📁 Project Layout
 
 ```text
-ht-ha-bridge/
-├── custom_components/hattrick/  # HACS integration & shared HA-free CHPP client
+hometrick/
+├── custom_components/hometrick/  # HACS integration & shared HA-free CHPP client
 ├── blueprints/automation/       # Home Assistant automation blueprints (Matchday Radio)
 ├── examples/dashboards/         # Stock Home Assistant Lovelace dashboard YAML
 ├── cli/                         # Standalone PC scripts (auth_cli.py, export_md.py)

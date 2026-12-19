@@ -35,7 +35,7 @@ jobs:
         working-directory: proxy
         run: |
           npm ci
-          printf 'export const PROXY_VERSION = "%s";\n' "${GITHUB_SHA::7}" > src/version.ts
+          printf 'export const PROXY_VERSION = "%s";\n' "$(date -u +%Y-%m-%d)-${GITHUB_SHA::7}" > src/version.ts
           npm run build
           zip -r hometrick-proxy.zip package.json dist
 

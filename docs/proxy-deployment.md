@@ -7,7 +7,7 @@ HomeTrick includes a minimal, stateless TypeScript proxy in `proxy/` designed fo
 - **Stateless in-memory signing:** The function holds only the developer's `CHPP_CONSUMER_KEY` and `CHPP_CONSUMER_SECRET` as Scaleway Function Secrets.
 - **No token storage or caching:** User access tokens (`X-CHPP-Token` / `X-CHPP-Token-Secret`) transit the function strictly in memory to compute the OAuth 1.0a HMAC-SHA1 signature and are never persisted or logged. Every response returns `Cache-Control: no-store`.
 - **Read-only scope:** `POST /oauth/request_token` always enforces `oauth_callback=oob` and `scope=""` (strictly read-only CHPP access).
-- **Structured logs:** Each request emits one JSON line: `{"file","action","client","status","ms","version"}` where `client` is the first 8 hex characters of `SHA-256(access_token)` and `version` is the short git commit SHA stamped during CI deployment (`"dev"` locally). Raw tokens, secrets, PINs, and `Authorization` headers are never logged.
+- **Structured logs:** Each request emits one JSON line: `{"file","action","client","status","ms","version"}` where `client` is the first 8 hex characters of `SHA-256(access_token)` and `version` is `<UTC-date>-<short-git-sha>` stamped during CI deployment (`"dev"` locally). Raw tokens, secrets, PINs, and `Authorization` headers are never logged.
 - **Runtime-agnostic core:** `proxy/src/index.ts` and `proxy/src/oauth.ts` use only standard Web APIs (`Request`, `Response`, `fetch`, `crypto.subtle`) with zero runtime dependencies; `proxy/src/scaleway.ts` adapts Scaleway's `{ path, httpMethod, headers, queryStringParameters, body }` event to `handleRequest`.
 
 ## Endpoints

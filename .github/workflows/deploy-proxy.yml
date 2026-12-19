@@ -41,16 +41,13 @@ jobs:
 
       - name: Set up Scaleway CLI
         uses: scaleway/action-scw@v0
-        with:
-          access-key: ${{ secrets.SCW_ACCESS_KEY }}
-          secret-key: ${{ secrets.SCW_SECRET_KEY }}
-          default-project-id: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
-          default-region: ${{ secrets.SCW_REGION }}
-          save-config: true
-          export-config: true
 
       - name: Upload archive and deploy function
         env:
+          SCW_ACCESS_KEY: ${{ secrets.SCW_ACCESS_KEY }}
+          SCW_SECRET_KEY: ${{ secrets.SCW_SECRET_KEY }}
+          SCW_DEFAULT_PROJECT_ID: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
+          SCW_DEFAULT_REGION: ${{ secrets.SCW_REGION }}
           SCW_REGION: ${{ secrets.SCW_REGION }}
           SCW_FUNCTION_ID: ${{ secrets.SCW_FUNCTION_ID }}
         run: |

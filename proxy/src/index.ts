@@ -208,7 +208,11 @@ export async function handleRequest(
   const log = deps.log ?? ((line: string) => console.log(line));
 
   const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, "") || ROOT_PATH;
+  let pathEnd = url.pathname.length;
+  while (pathEnd > 0 && url.pathname[pathEnd - 1] === "/") {
+    pathEnd -= 1;
+  }
+  const path = url.pathname.slice(0, pathEnd) || ROOT_PATH;
   const tokenHeader = (request.headers.get(HEADER_CHPP_TOKEN) ?? "").trim();
 
   let fileLabel = path.replace(/^\//, "") || ROOT_LOG_LABEL;

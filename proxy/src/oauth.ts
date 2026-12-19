@@ -34,7 +34,7 @@ const HTTPS_DEFAULT_PORT = "443";
 export function percentEncode(value: string): string {
   return encodeURIComponent(value).replace(
     /[!'()*]/g,
-    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+    (character) => `%${(character.codePointAt(0) ?? 0).toString(16).toUpperCase()}`,
   );
 }
 
@@ -90,7 +90,7 @@ export function buildSignatureBaseString(
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
+    binary += String.fromCodePoint(byte);
   }
   return btoa(binary);
 }
@@ -144,7 +144,11 @@ export async function buildOAuthHeader(options: OAuthHeaderOptions): Promise<str
   );
 
   const headerPairs = Object.entries({ ...oauthParams, oauth_signature: signature })
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .sort(([left], [right]) => {
+      if (left < right) return -1;
+      if (left > right) return 1;
+      return 0;
+    })
     .map(([key, value]) => `${percentEncode(key)}="${percentEncode(value)}"`);
 
   return `${OAUTH_HEADER_PREFIX}${headerPairs.join(", ")}`;

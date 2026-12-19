@@ -1,6 +1,7 @@
 # HomeTrick — To-Do
 
 ## MUST
+- Review i18n support.
 
 ## SHOULD / Nice to Have
 

@@ -38,7 +38,7 @@ HomeTrick uses a strictly read-only OAuth 1.0a flow via its stateless signing pr
 - In Home Assistant, go to **Settings → Devices & Services → Add Integration → Hattrick**.
 - Open the OAuth authorisation link, approve read-only access, and paste back the OAuth PIN.
 
-> 🔒 **Privacy Disclosure (Proxy Mode):** Your Hattrick OAuth access token and secret transit the stateless OAuth signing proxy (Scaleway Serverless Functions, EU) in memory on each CHPP request so the proxy can compute the OAuth 1.0a HMAC-SHA1 signature. The proxy stores no user tokens or secrets and logs only `{ file, action, client, status, ms }` where `client` is an 8-character SHA-256 prefix. If you prefer not to use the default proxy, self-host your own instance (see [Scaleway Proxy Deployment Guide](docs/proxy-deployment.md)).
+> 🔒 **Privacy Disclosure (Proxy Mode):** Your Hattrick OAuth access token and secret transit the stateless OAuth signing proxy (Scaleway Serverless Functions, EU) in memory on each CHPP request so the proxy can compute the OAuth 1.0a HMAC-SHA1 signature. The proxy stores no user tokens or secrets and logs only anonimous action data. If you prefer not to use the default proxy, and you own a Consumer Key and Secret, self-host your own instance (see [Scaleway Proxy Deployment Guide](docs/proxy-deployment.md)).
 
 > 📸 **Screenshot Placeholder — Config Flow & OAuth Setup**
 > _Add a screenshot of the Home Assistant config flow / OAuth PIN step here (e.g., `docs/images/config-flow.png`)._

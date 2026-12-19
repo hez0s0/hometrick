@@ -3,19 +3,22 @@
 This module intentionally has zero Home Assistant imports so it can be imported
 both by the HACS custom integration and by standalone CLI scripts.
 
-xml_live gating inside fetch_status():
-    include_live explicit? --(yes)--> use caller flag
-            | (no)
-            v
-    ongoing match OR next match <= PRE_MATCH_WINDOW_HOURS?
-            |--(yes)--> poll xml_live -> LIVE | FINISHED | SCHEDULED | IDLE
-            |--(no)---> skip xml_live -> LIVE | SCHEDULED | FINISHED | IDLE
+xml_live gating & live fast-path inside fetch_status():
+    cached active/pre-match fixture (and include_live != False)?
+            |--(yes)--> poll ONLY xml_live (reuse cached club data; fallback >15m past kickoff)
+            |--(no)---> full fetch (team, league, economy, training, matches):
+                            include_live explicit? --(yes)--> use caller flag
+                                    | (no)
+                                    v
+                            ongoing match OR next match <= PRE_MATCH_WINDOW_HOURS?
+                                    |--(yes)--> poll xml_live & cache active match
+                                    |--(no)---> skip xml_live -> LIVE | SCHEDULED | FINISHED | IDLE
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -63,6 +66,7 @@ __all__ = [
 
 _FINISHED_MATCH_PART = 5
 _REGULATION_MINUTES = 90
+_PRE_MATCH_FALLBACK_GRACE = timedelta(minutes=15)
 
 
 def _safe_int(value: Any) -> int | None:
@@ -108,6 +112,10 @@ class HattrickClient:
         self.timezone = ZoneInfo(timezone_name)
         self._now_fn = now_fn or (lambda: datetime.now(self.timezone))
         self._translator_cache: dict[tuple[str, int | None], Translator] = {}
+        self._match_cache: dict[tuple[Any, ...], Any] = {}
+        self._last_status: dict[str, Any] | None = None
+        self._active_live_match: Any | None = None
+        self._active_match_kickoff: datetime | None = None
         if chpp_client is not None:
             self.chpp = chpp_client
         else:
@@ -259,6 +267,83 @@ class HattrickClient:
             return "FINISHED", live_payload
         return "IDLE", live_payload
 
+    def _resolve_fast_path_state(
+        self, live_active: bool, live_finished: bool, now: datetime
+    ) -> str | None:
+        """Return next state for a live fast-path poll, or None to fall back to full fetch."""
+        if live_active:
+            return "LIVE"
+        if live_finished:
+            self._active_live_match = None
+            self._active_match_kickoff = None
+            return "FINISHED"
+        # Fall back to full refresh if kickoff passed without live data (e.g. walkover).
+        if (
+            self._active_match_kickoff is not None
+            and now > self._active_match_kickoff + _PRE_MATCH_FALLBACK_GRACE
+        ):
+            self._active_live_match = None
+            self._active_match_kickoff = None
+            return None
+        return "SCHEDULED" if self._last_status and self._last_status.get("next_match") else "IDLE"
+
+    def _try_live_fast_path(
+        self,
+        team_id: int | None,
+        include_live: bool | None,
+        now: datetime,
+    ) -> dict[str, Any] | None:
+        """Poll only `xml_live` during an active/pre-match window, reusing cached club data."""
+        if include_live is False or self._last_status is None or self._active_live_match is None:
+            return None
+        requested_team_id = team_id or self.team_id
+        if requested_team_id and requested_team_id != self._last_status.get("team_id"):
+            return None
+
+        live_payload, live_active, live_finished = self._fetch_live_payload(
+            self._active_live_match
+        )
+        next_state = self._resolve_fast_path_state(live_active, live_finished, now)
+        if next_state is None:
+            return None
+
+        updated = dict(self._last_status)
+        if updated.get("next_match") and self._active_match_kickoff is not None:
+            next_match = dict(updated["next_match"])
+            next_match["hours_until"] = round(
+                (self._active_match_kickoff - now).total_seconds() / 3600.0, 1
+            )
+            updated["next_match"] = next_match
+        updated["state"] = next_state
+        updated["live"] = live_payload
+        updated["last_updated"] = now.isoformat(timespec="seconds")
+        self._last_status = updated
+        return updated
+
+    def _update_live_cache(
+        self,
+        status: dict[str, Any],
+        ongoing_match: Any | None,
+        next_match: Any | None,
+        next_match_payload: dict[str, Any] | None,
+        include_live: bool | None,
+    ) -> None:
+        """Cache status and active match so subsequent 60s polls hit only `xml_live`."""
+        self._last_status = status
+        imminent = (
+            next_match_payload is not None
+            and next_match_payload["hours_until"] <= PRE_MATCH_WINDOW_HOURS
+        )
+        active_match = ongoing_match or (next_match if imminent else None)
+        if include_live is not False and active_match is not None and status["state"] != "FINISHED":
+            self._active_live_match = active_match
+            self._active_match_kickoff = _to_datetime(
+                getattr(active_match, "date", None), self.timezone
+            )
+        else:
+            self._active_live_match = None
+            self._active_match_kickoff = None
+
     def fetch_status(
         self,
         team_id: int | None = None,
@@ -266,6 +351,10 @@ class HattrickClient:
     ) -> dict[str, Any]:
         """Fetch consolidated status matching the `sensor.hometrick_status` contract."""
         now = self._now()
+        fast_status = self._try_live_fast_path(team_id, include_live, now)
+        if fast_status is not None:
+            return fast_status
+
         # 1. Resolve team and league standings.
         team_details, team = self._resolve_team(team_id)
         resolved_team_id = int(team.id)
@@ -294,7 +383,7 @@ class HattrickClient:
             ongoing_match, next_match, last_finished, next_match_payload, include_live
         )
 
-        return {
+        status = {
             "state": state,
             "team_name": team_name,
             "team_id": resolved_team_id,
@@ -312,6 +401,10 @@ class HattrickClient:
             "live": live_payload,
             "last_updated": now.isoformat(timespec="seconds"),
         }
+        self._update_live_cache(
+            status, ongoing_match, next_match, next_match_payload, include_live
+        )
+        return status
 
     def _fetch_league_summary(
         self, league_unit_id: int | None, team_id: int
@@ -375,6 +468,7 @@ class HattrickClient:
             "is_live": False,
             "match_id": int(getattr(match, "id", 0)) if match else 0,
             "minute": 0,
+            "next_event_minute": None,
             "home_team": home_name,
             "away_team": away_name,
             "home_goals": int(getattr(match, "home_goals", 0) or 0) if match else 0,
@@ -421,6 +515,14 @@ class HattrickClient:
             for event in raw_events
         )
 
+    @staticmethod
+    def _resolve_next_event_minute(live_match: Any, is_live: bool) -> int | None:
+        """Return the next scheduled live event minute when the match is live."""
+        if not is_live:
+            return None
+        next_minute = _safe_int(getattr(live_match, "next_event_minute", None))
+        return next_minute if (next_minute is not None and next_minute >= 0) else None
+
     def _fetch_live_payload(self, match: Any) -> tuple[dict[str, Any], bool, bool]:
         """Poll CHPP `file=live` for an active match and normalise events."""
         match_id = int(getattr(match, "id", 0))
@@ -447,6 +549,7 @@ class HattrickClient:
                 "is_live": is_live,
                 "match_id": int(getattr(live_match, "id", match_id)),
                 "minute": last_event["minute"] if last_event else 0,
+                "next_event_minute": self._resolve_next_event_minute(live_match, is_live),
                 "home_team": str(getattr(getattr(live_match, "home_team", None), "name", payload["home_team"]) or ""),
                 "away_team": str(getattr(getattr(live_match, "away_team", None), "name", payload["away_team"]) or ""),
                 "home_goals": int(getattr(live_match, "home_goals", 0) or 0),
@@ -479,4 +582,5 @@ class HattrickClient:
             output_dir=output_dir,
             include_series=include_series,
             translator=translator,
+            match_cache=self._match_cache,
         )

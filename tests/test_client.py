@@ -406,6 +406,7 @@ def test_fetch_status_scheduled_contract_and_no_live_poll():
         "is_live": False,
         "match_id": 98765432,
         "minute": 0,
+        "next_event_minute": None,
         "home_team": "My Team",
         "away_team": "FC Opponent",
         "home_goals": 0,
@@ -1631,3 +1632,176 @@ def test_fetch_status_enriches_economy_training_and_league_table():
     assert status["training"]["stamina_part"] == 15
     assert [row["team_id"] for row in status["league_table"]] == [123456, 654321]
     assert status["league_table"][0]["points"] == 18
+
+
+def test_fetch_status_live_fast_path_polls_only_xml_live_until_finished():
+    kickoff = datetime(2026, 11, 14, 20, 0, tzinfo=TZ)
+    current_time = [datetime(2026, 11, 14, 20, 12, tzinfo=TZ)]
+    ongoing = SimpleNamespace(
+        id=98765432,
+        status="ONGOING",
+        date=kickoff,
+        home_team=SimpleNamespace(id=123456, name="My Team"),
+        away_team=SimpleNamespace(id=654321, name="FC Opponent"),
+        home_goals=0,
+        away_goals=0,
+        orders_given=True,
+    )
+    live_active_1 = SimpleNamespace(
+        id=98765432,
+        home_team=SimpleNamespace(id=123456, name="My Team"),
+        away_team=SimpleNamespace(id=654321, name="FC Opponent"),
+        home_goals=1,
+        away_goals=0,
+        next_event_minute=25,
+        events=[SimpleNamespace(index=1, minute=12, key=100, text="Goal 1-0!", match_part=1)],
+    )
+    live_active_2 = SimpleNamespace(
+        id=98765432,
+        home_team=SimpleNamespace(id=123456, name="My Team"),
+        away_team=SimpleNamespace(id=654321, name="FC Opponent"),
+        home_goals=2,
+        away_goals=0,
+        next_event_minute=40,
+        events=[
+            SimpleNamespace(index=1, minute=12, key=100, text="Goal 1-0!", match_part=1),
+            SimpleNamespace(index=2, minute=25, key=100, text="Goal 2-0!", match_part=1),
+        ],
+    )
+    live_finished = SimpleNamespace(
+        id=98765432,
+        home_team=SimpleNamespace(id=123456, name="My Team"),
+        away_team=SimpleNamespace(id=654321, name="FC Opponent"),
+        home_goals=2,
+        away_goals=0,
+        next_event_minute=None,
+        events=[
+            SimpleNamespace(index=1, minute=12, key=100, text="Goal 1-0!", match_part=1),
+            SimpleNamespace(index=2, minute=25, key=100, text="Goal 2-0!", match_part=1),
+            SimpleNamespace(index=3, minute=90, key=599, text="Full time!", match_part=5),
+        ],
+    )
+    chpp = _make_mock_chpp(matches=[ongoing])
+    chpp.xml_live.side_effect = [
+        SimpleNamespace(matches=[live_active_1]),
+        SimpleNamespace(matches=[live_active_2]),
+        SimpleNamespace(matches=[live_finished]),
+    ]
+    client = HattrickClient(chpp_client=chpp, now_fn=lambda: current_time[0], language="en")
+
+    # 1. First poll enters live mode (full fetch + xml_live).
+    status1 = client.fetch_status()
+    assert status1["state"] == "LIVE"
+    assert status1["live"]["home_goals"] == 1
+    assert chpp.xml_team_details.call_count == 1
+    assert chpp.xml_live.call_count == 1
+
+    # 2. Second live poll uses fast path: ONLY xml_live is called.
+    current_time[0] = datetime(2026, 11, 14, 20, 26, tzinfo=TZ)
+    status2 = client.fetch_status()
+    assert status2["state"] == "LIVE"
+    assert status2["live"]["home_goals"] == 2
+    assert status2["cash_eur"] == status1["cash_eur"]
+    assert chpp.xml_team_details.call_count == 1
+    assert chpp.xml_league_details.call_count == 1
+    assert chpp.xml_economy.call_count == 1
+    assert chpp.xml_training.call_count == 1
+    assert chpp.xml_matches.call_count == 1
+    assert chpp.xml_live.call_count == 2
+
+    # 3. Final whistle detected via fast path; clears live cache.
+    current_time[0] = datetime(2026, 11, 14, 21, 50, tzinfo=TZ)
+    status3 = client.fetch_status()
+    assert status3["state"] == "FINISHED"
+    assert status3["live"]["is_live"] is False
+    assert chpp.xml_team_details.call_count == 1
+    assert chpp.xml_live.call_count == 3
+
+    # 4. Next idle poll after match finishes does a full refresh.
+    current_time[0] = datetime(2026, 11, 14, 22, 5, tzinfo=TZ)
+    chpp.xml_matches.side_effect = lambda **_kwargs: SimpleNamespace(
+        team=SimpleNamespace(id=123456, matches=[])
+    )
+    status4 = client.fetch_status()
+    assert status4["state"] == "IDLE"
+    assert chpp.xml_team_details.call_count == 2
+    assert chpp.xml_economy.call_count == 2
+    assert chpp.xml_live.call_count == 3
+
+
+def test_fetch_status_pre_match_fast_path_falls_back_after_grace_window():
+    kickoff = datetime(2026, 11, 14, 20, 0, tzinfo=TZ)
+    current_time = [datetime(2026, 11, 14, 19, 58, tzinfo=TZ)]
+    upcoming = SimpleNamespace(
+        id=98765432,
+        status="UPCOMING",
+        date=kickoff,
+        home_team=SimpleNamespace(id=123456, name="My Team"),
+        away_team=SimpleNamespace(id=654321, name="FC Opponent"),
+        home_goals=0,
+        away_goals=0,
+        orders_given=True,
+    )
+    chpp = _make_mock_chpp(matches=[upcoming], live_matches=[])
+    client = HattrickClient(chpp_client=chpp, now_fn=lambda: current_time[0], language="en")
+
+    # 1. Enters pre-match window (full fetch + xml_live).
+    status1 = client.fetch_status()
+    assert status1["state"] == "SCHEDULED"
+    assert chpp.xml_team_details.call_count == 1
+    assert chpp.xml_live.call_count == 1
+
+    # 2. Still before kickoff -> fast path hits only xml_live.
+    current_time[0] = datetime(2026, 11, 14, 19, 59, tzinfo=TZ)
+    status2 = client.fetch_status()
+    assert status2["state"] == "SCHEDULED"
+    assert chpp.xml_team_details.call_count == 1
+    assert chpp.xml_live.call_count == 2
+
+    # 3. 20 min past kickoff with no live data -> falls back to full refresh.
+    current_time[0] = datetime(2026, 11, 14, 20, 20, tzinfo=TZ)
+    client.fetch_status()
+    assert chpp.xml_team_details.call_count == 2
+
+
+def test_export_markdown_caches_finished_match_details_and_lineups(tmp_path):
+    finished = SimpleNamespace(
+        id=710001,
+        status="FINISHED",
+        date=datetime(2026, 11, 7, 20, 0, tzinfo=TZ),
+        home_team=SimpleNamespace(id=123456, name="My Team"),
+        away_team=SimpleNamespace(id=654321, name="FC Opponent"),
+        home_goals=2,
+        away_goals=1,
+        orders_given=True,
+    )
+    upcoming = SimpleNamespace(
+        id=98765432,
+        status="UPCOMING",
+        date=datetime(2026, 11, 14, 20, 0, tzinfo=TZ),
+        home_team=SimpleNamespace(id=123456, name="My Team"),
+        away_team=SimpleNamespace(id=654321, name="FC Opponent"),
+        home_goals=0,
+        away_goals=0,
+        orders_given=True,
+    )
+    chpp = _make_mock_chpp(matches=[finished, upcoming])
+    chpp.xml_match_lineup.return_value = SimpleNamespace(
+        team=SimpleNamespace(starting_lineup=[], lineup=[])
+    )
+    client = HattrickClient(
+        chpp_client=chpp,
+        now_fn=lambda: datetime(2026, 11, 10, 12, 0, tzinfo=TZ),
+        language="en",
+    )
+
+    client.export_markdown(output_dir=tmp_path)
+    first_details_calls = chpp.xml_match_details.call_count
+    first_lineup_calls = chpp.xml_match_lineup.call_count
+    assert first_details_calls > 0
+    assert first_lineup_calls > 0
+
+    # Second export reuses cached immutable finished-match details and lineups.
+    client.export_markdown(output_dir=tmp_path)
+    assert chpp.xml_match_details.call_count == first_details_calls
+    assert chpp.xml_match_lineup.call_count == first_lineup_calls

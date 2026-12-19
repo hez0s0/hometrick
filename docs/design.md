@@ -53,24 +53,24 @@ flowchart TD
 
 ## 2. State Machine & Dynamic Polling
 
-To respect CHPP rate limits, `HattrickDataUpdateCoordinator` polls every **15 minutes** while idle or scheduled, and switches to **60 seconds** only while a match is live or within **5 minutes of kickoff** (`PRE_MATCH_WINDOW_HOURS`).
+To respect CHPP rate limits, `HattrickDataUpdateCoordinator` polls every **6 hours** while idle or far from kickoff (`POLL_INTERVAL_IDLE`), schedules a **smart kickoff wakeup** directly for `kickoff - 5m` (or checks every **1 hour** within 6 hours of kickoff if `lineup_set` is still `False`), and switches to **60s–5m event-aware live polling** while a match is live or within **5 minutes of kickoff** (`PRE_MATCH_WINDOW_HOURS`) — sleeping until `next_event_minute` (capped at `POLL_INTERVAL_LIVE_MAX` = 5 minutes).
 
-`HattrickClient._resolve_status_and_live` enforces the same guard before calling `xml_live`, so the live endpoint is never queried when no match is active or imminent.
+`HattrickClient._resolve_status_and_live` enforces the same guard before calling `xml_live`, so the live endpoint is never queried when no match is active or imminent. Once a match enters the pre-match or live window, `HattrickClient._try_live_fast_path` reuses cached club data (team, league, economy, training, and fixtures) and queries **only `xml_live`** on subsequent 60-second polls until the match finishes (or falls back to a full refresh if kickoff passes by more than 15 minutes with no live data).
 
 ```mermaid
 stateDiagram-v2
     [*] --> IDLE: No upcoming or recent match
-    [*] --> SCHEDULED: Upcoming match found (15m poll)
+    [*] --> SCHEDULED: Upcoming match found (6h idle / smart kickoff wakeup)
 
-    IDLE --> SCHEDULED: New fixture scheduled (15m poll)
-    SCHEDULED --> LIVE: kickoff - 5m or ONGOING (60s poll, xml_live enabled)
-    LIVE --> FINISHED: Match ends (auto-export Markdown once, back to 15m poll)
-    FINISHED --> SCHEDULED: Next fixture present (15m poll)
-    FINISHED --> IDLE: No further fixtures (15m poll)
+    IDLE --> SCHEDULED: New fixture scheduled (6h poll)
+    SCHEDULED --> LIVE: kickoff - 5m or ONGOING (60s..5m via next_event_minute, xml_live only after first snapshot)
+    LIVE --> FINISHED: Match ends (opt-in Markdown export, back to 6h poll)
+    FINISHED --> SCHEDULED: Next fixture present (6h poll)
+    FINISHED --> IDLE: No further fixtures (6h poll)
 ```
 
 - **Entity contract:** `HattrickStatusSensor` pins `entity_id = "sensor.hometrick_status"` so Lovelace dashboards and automations can reference a stable entity ID.
-- **Post-match export:** Triggered once on the `LIVE -> FINISHED` state transition via `_safe_export_markdown` (failures are logged and do not fail the coordinator refresh).
+- **Post-match export (opt-in):** Disabled by default (`auto_export_after_match` in integration options); when enabled, triggered once on the `LIVE -> FINISHED` transition via `_safe_export_markdown` (failures are logged and do not fail the coordinator refresh). Finished match details and lineups are cached in memory across exports.
 
 ## 3. Live Event Pipeline
 

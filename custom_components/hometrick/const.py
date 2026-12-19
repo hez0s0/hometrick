@@ -14,13 +14,16 @@ CONF_ACCESS_TOKEN_SECRET = "access_token_secret"
 CONF_TEAM_ID = "team_id"
 CONF_TEAM_NAME = "team_name"
 CONF_PIN_CODE = "pin_code"
+CONF_AUTO_EXPORT = "auto_export_after_match"
 
 # Optional app-level CHPP consumer credentials (leave empty in git; override via env or UI).
 DEFAULT_CONSUMER_KEY = ""
 DEFAULT_CONSUMER_SECRET = ""
 
-POLL_INTERVAL_IDLE = timedelta(minutes=15)
+POLL_INTERVAL_IDLE = timedelta(hours=6)
+POLL_INTERVAL_LINEUP_CHECK = timedelta(hours=1)
 POLL_INTERVAL_LIVE = timedelta(seconds=60)
+POLL_INTERVAL_LIVE_MAX = timedelta(minutes=5)
 PRE_MATCH_WINDOW_HOURS = 5.0 / 60.0
 
 EVENT_MATCH_EVENT = "hometrick_match_event"

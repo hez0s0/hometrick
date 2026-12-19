@@ -2,7 +2,7 @@
 
 This repository contains a pure **Python 3.12+** **HACS Custom Integration** and standalone **CLI Markdown Exporter** connecting to the **Hattrick CHPP API** (OAuth 1.0a via `pychpp`) to:
 1. **Generate AI-Ready Markdown Dossiers** (squad skills, training progression, economy, and opponent tactical scouting) for LLM analysis.
-2. **Run Natively Inside Home Assistant** via `custom_components/hometrick/` (`DataUpdateCoordinator` exposing `sensor.hometrick_status` with dynamic 15m idle / 60s live match polling — zero extra containers).
+2. **Run Natively Inside Home Assistant** via `custom_components/hometrick/` (`DataUpdateCoordinator` exposing `sensor.hometrick_status` with dynamic 6h idle / smart kickoff wakeup / 60s–5m event-aware `xml_live`-only live match polling — zero extra containers).
 
 ---
 
@@ -50,7 +50,7 @@ hometrick/
 1. **CHPP Rate-Limit & Polling Discipline:**
    * Keep CHPP strictly read-only (no write OAuth scopes).
    * Never poll Hattrick's `live` endpoint (`xml_live`) when no match is active or imminent (`kickoff - 5m`).
-   * Home Assistant `DataUpdateCoordinator` polls every **15 minutes** when idle/scheduled and switches to **60 seconds** only while a match is live.
+   * Home Assistant `DataUpdateCoordinator` polls every **6 hours** when idle/scheduled (1h within 6h of kickoff if lineup is unset, with automatic wakeup at `kickoff - 5m`) and switches to **60s–5m event-aware polling** (`xml_live` only after the first snapshot, sleeping to `next_event_minute`) while a match is live. Post-match Markdown export is opt-in and finished-match details/lineups are cached in memory.
 2. **CLI / Home Assistant Decoupling:**
    * `custom_components/hometrick/client.py`, `auth.py`, `formatting.py`, and `reports/` must never import `homeassistant`, so `cli/auth_cli.py`, `cli/export_md.py`, and `pytest` run on any PC without Home Assistant installed.
 3. **Zero-Knowledge Credentials (CRITICAL):**

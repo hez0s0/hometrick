@@ -23,6 +23,7 @@ from .client import DEFAULT_TIMEZONE, HattrickClient, exchange_pin, get_auth_url
 from .const import (
     CONF_ACCESS_TOKEN,
     CONF_ACCESS_TOKEN_SECRET,
+    CONF_AUTO_EXPORT,
     CONF_CONSUMER_KEY,
     CONF_CONSUMER_SECRET,
     CONF_PIN_CODE,
@@ -216,3 +217,34 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={"auth_url": self._auth["url"]},
             errors=errors,
         )
+
+    @staticmethod
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> HattrickOptionsFlow:
+        """Return the options flow handler for HomeTrick."""
+        return HattrickOptionsFlow(config_entry)
+
+
+class HattrickOptionsFlow(config_entries.OptionsFlow):
+    """Handle HomeTrick runtime options (opt-in post-match Markdown export)."""
+
+    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
+        """Store the config entry being configured."""
+        self._config_entry = config_entry
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Manage HomeTrick options."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        current_options = getattr(self._config_entry, "options", None) or {}
+        current_auto_export = bool(current_options.get(CONF_AUTO_EXPORT, False))
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_AUTO_EXPORT, default=current_auto_export): bool,
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)

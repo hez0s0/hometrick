@@ -1,17 +1,18 @@
 """DataUpdateCoordinator for HomeTrick with dynamic live polling and bus events.
 
 Polling and event lifecycle:
-    IDLE / SCHEDULED (> pre-match window) --[15m]--> fetch_status()
+    IDLE / SCHEDULED (> pre-match window) --[6h idle, 1h if lineup unset <=6h, or wakeup at kickoff-5m]--> fetch_status()
             |
             v  (hours_until <= PRE_MATCH_WINDOW_HOURS or state == LIVE)
-    PRE-MATCH / LIVE --[60s]--> fetch_status() -> fire unseen hometrick_match_event
+    PRE-MATCH / LIVE --[60s..5m via next_event_minute]--> fetch_status() -> fire unseen hometrick_match_event
             |
             v  (LIVE -> FINISHED transition, once)
-    auto-export Markdown dossiers -> revert to 15m idle polling
+    optional auto-export Markdown dossiers (opt-in) -> revert to 6h idle polling
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
 import logging
 from pathlib import Path
 from typing import Any
@@ -25,7 +26,9 @@ from .const import (
     DOMAIN,
     EVENT_MATCH_EVENT,
     POLL_INTERVAL_IDLE,
+    POLL_INTERVAL_LINEUP_CHECK,
     POLL_INTERVAL_LIVE,
+    POLL_INTERVAL_LIVE_MAX,
     PRE_MATCH_WINDOW_HOURS,
 )
 
@@ -37,7 +40,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     Responsibilities:
     - Poll `HattrickClient.fetch_status` inside Home Assistant's executor.
-    - Switch polling cadence between 15m idle and 60s live/pre-match.
+    - Switch polling cadence between 6h idle (with smart kickoff wakeup / 1h unset-lineup check) and 60s live/pre-match.
     - Track the event watermark and emit unseen `hometrick_match_event` bus events.
     - Trigger a one-shot post-match Markdown export on `LIVE -> FINISHED`.
     """
@@ -47,6 +50,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         hass: HomeAssistant,
         client: HattrickClient,
         export_dir: str | Path | None = None,
+        auto_export: bool = False,
     ) -> None:
         """Initialise the coordinator with idle polling and event watermark state."""
         super().__init__(
@@ -56,6 +60,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             update_interval=POLL_INTERVAL_IDLE,
         )
         self.client = client
+        self.auto_export = auto_export
         self.export_dir = (
             Path(export_dir)
             if export_dir is not None
@@ -78,25 +83,62 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         live = data.get("live") or {}
 
         # 2. Adapt polling cadence and emit unseen live match events.
-        self._update_polling_interval(state, next_match)
+        self._update_polling_interval(state, next_match, live)
         self._dispatch_live_events(state, live)
 
-        # Auto-export Markdown dossiers once when a live match transitions to finished.
-        if self._previous_state == "LIVE" and state == "FINISHED":
+        # Auto-export Markdown dossiers once on LIVE -> FINISHED when opted in.
+        if self.auto_export and self._previous_state == "LIVE" and state == "FINISHED":
             await self._safe_export_markdown()
 
         self._previous_state = state
         return data
 
-    def _update_polling_interval(self, state: str, next_match: dict[str, Any]) -> None:
-        """Switch between 15m idle polling and 60s live/pre-match polling."""
+    @staticmethod
+    def _live_polling_interval(live: dict[str, Any] | None) -> timedelta:
+        """Sleep until `next_event_minute` during live matches, capped at `POLL_INTERVAL_LIVE_MAX`."""
+        if not live:
+            return POLL_INTERVAL_LIVE
+        next_event = live.get("next_event_minute")
+        current_minute = int(live.get("minute", 0) or 0)
+        if next_event is None or int(next_event) <= current_minute:
+            return POLL_INTERVAL_LIVE
+        wait = timedelta(minutes=int(next_event) - current_minute)
+        return min(POLL_INTERVAL_LIVE_MAX, max(POLL_INTERVAL_LIVE, wait))
+
+    def _compute_polling_interval(
+        self,
+        state: str,
+        next_match: dict[str, Any],
+        live: dict[str, Any] | None = None,
+    ) -> timedelta:
+        """Compute next refresh interval: live event-aware, smart kickoff wakeup, or 6h idle."""
+        if state == "LIVE":
+            return self._live_polling_interval(live)
         hours_until = next_match.get("hours_until")
-        imminent = (
-            state == "SCHEDULED"
-            and hours_until is not None
-            and float(hours_until) <= PRE_MATCH_WINDOW_HOURS
+        if state != "SCHEDULED" or hours_until is None:
+            return POLL_INTERVAL_IDLE
+
+        hours_float = float(hours_until)
+        if hours_float <= PRE_MATCH_WINDOW_HOURS:
+            return POLL_INTERVAL_LIVE
+
+        time_to_pre_match = timedelta(hours=hours_float - PRE_MATCH_WINDOW_HOURS)
+        idle_hours = POLL_INTERVAL_IDLE.total_seconds() / 3600.0
+        cap = (
+            POLL_INTERVAL_LINEUP_CHECK
+            if not next_match.get("lineup_set") and hours_float <= idle_hours
+            else POLL_INTERVAL_IDLE
         )
-        target = POLL_INTERVAL_LIVE if (state == "LIVE" or imminent) else POLL_INTERVAL_IDLE
+        return max(POLL_INTERVAL_LIVE, min(cap, time_to_pre_match))
+
+    def _update_polling_interval(
+        self,
+        state: str,
+        next_match: dict[str, Any],
+        live: dict[str, Any] | None = None,
+    ) -> None:
+        """Update coordinator polling cadence based on match state and kickoff proximity."""
+        target = self._compute_polling_interval(state, next_match, live)
         if self.update_interval != target:
             _LOGGER.debug("Switching Hattrick update interval to %s (state=%s)", target, state)
             self.update_interval = target

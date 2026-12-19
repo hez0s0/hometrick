@@ -29,5 +29,16 @@
     "abort": {
       "already_configured": "Este equipo de Hattrick xa está configurado."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opcións de HomeTrick",
+        "description": "Configura as funcións opcionais da túa integración de Hattrick.",
+        "data": {
+          "auto_export_after_match": "Exportar automaticamente os informes Markdown ao rematar cada partido"
+        }
+      }
+    }
   }
 }

@@ -29,5 +29,16 @@
     "abort": {
       "already_configured": "Dit Hattrick-team is al geconfigureerd."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HomeTrick-opties",
+        "description": "Configureer optionele functies voor je Hattrick-integratie.",
+        "data": {
+          "auto_export_after_match": "Exporteer automatisch Markdown-rapporten nadat een wedstrijd is afgelopen"
+        }
+      }
+    }
   }
 }

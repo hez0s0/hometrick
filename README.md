@@ -14,10 +14,10 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 ## ✨ Features
 
-- **Smart Match Polling (`sensor.hometrick_status`)** — Polls every **15 minutes** when idle and automatically switches to **60 seconds** during live matches.
+- **Smart Match Polling (`sensor.hometrick_status`)** — Polls every **6 hours** when idle (1h within 6h of kickoff if lineup is unset), wakes automatically at `kickoff - 5m`, and switches to **60s–5m event-aware polling** (`xml_live` only, sleeping to `next_event_minute`) during live matches.
 - **Live Match Events (`hometrick_match_event`)** — Fires `GOAL`, `CARD`, `INJURY`, and `INFO` events for Home Assistant automations and notifications.
 - **Matchday Radio Blueprint** — Included TTS + optional LLM commentary blueprint that announces live match events on your media players.
-- **Automated Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and optional `03_series_and_strategy.md` after matches (`LIVE -> FINISHED`) or on demand via `hometrick.export_markdown` / CLI.
+- **Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and optional `03_series_and_strategy.md` on demand via `hometrick.export_markdown` / CLI, or optionally after matches (`LIVE -> FINISHED`, opt-in in integration options) with finished-match caching.
 - **Multi-language (i18n)** — Supports **English (`en`)**, **Spanish (`es`)**, and **Dutch (`nl`)**. Game terms are auto-detected from your Hattrick account via CHPP `translations.xml`, with optional overrides (`--lang` / `HATTRICK_LANG` / service `language`).
 
 ---

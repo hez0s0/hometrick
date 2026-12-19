@@ -74,6 +74,7 @@ def _build_ha_stubs() -> dict[str, ModuleType]:
         "homeassistant.config_entries",
         ConfigEntry=object,
         ConfigFlow=_ConfigFlow,
+        OptionsFlow=_ConfigFlow,
     )
 
     helpers_mod = ModuleType("homeassistant.helpers")
@@ -318,11 +319,13 @@ def test_coordinator_dynamic_polling_events_and_post_match_export(ha_modules):
         _status_payload(state="FINISHED", is_live=False, minute=90, home_goals=1, away_goals=0),
     ]
 
-    coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(hass, client)
+    coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(
+        hass, client, auto_export=True
+    )
 
-    # 1. Idle/Scheduled far from kickoff -> 15m
+    # 1. Idle/Scheduled far from kickoff -> 6h
     asyncio.run(coordinator._async_update_data())
-    assert coordinator.update_interval == timedelta(minutes=15)
+    assert coordinator.update_interval == timedelta(hours=6)
     assert hass.fired_events == []
 
     # 2. Within 5 minutes of kickoff -> 60s
@@ -352,16 +355,95 @@ def test_coordinator_dynamic_polling_events_and_post_match_export(ha_modules):
     assert hass.fired_events[1][1]["minute"] == 44
     client.export_markdown.assert_not_called()
 
-    # 6. LIVE -> FINISHED transition -> 15m + automatic Markdown export to /config/exports/hometrick
+    # 6. LIVE -> FINISHED transition -> 6h + automatic Markdown export to /config/exports/hometrick
     asyncio.run(coordinator._async_update_data())
-    assert coordinator.update_interval == timedelta(minutes=15)
+    assert coordinator.update_interval == timedelta(hours=6)
     client.export_markdown.assert_called_once_with(Path("/config/exports/hometrick"))
+
+
+def test_coordinator_smart_kickoff_wakeup_and_lineup_check(ha_modules):
+    hass = _FakeHass()
+    client = MagicMock()
+    payload_lineup_set = _status_payload(state="SCHEDULED", hours_until=3.0)
+    payload_lineup_set["next_match"]["lineup_set"] = True
+    payload_lineup_unset = _status_payload(state="SCHEDULED", hours_until=3.0)
+    payload_lineup_unset["next_match"]["lineup_set"] = False
+    payload_close = _status_payload(state="SCHEDULED", hours_until=0.5)
+    payload_close["next_match"]["lineup_set"] = False
+    client.fetch_status.side_effect = [
+        payload_lineup_set,
+        payload_lineup_unset,
+        payload_close,
+    ]
+    coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(
+        hass, client, auto_export=True
+    )
+
+    # 1. Lineup already set, 3h before kickoff -> wake up directly at kickoff - 5m (2h 55m)
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(hours=2, minutes=55)
+
+    # 2. Lineup not set, 3h before kickoff -> hourly lineup check (1h)
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(hours=1)
+
+    # 3. Lineup not set, 30m before kickoff -> wake up at kickoff - 5m (25m)
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(minutes=25)
+
+
+def test_coordinator_live_next_event_sleep_and_opt_in_auto_export(ha_modules):
+    hass = _FakeHass()
+    client = MagicMock()
+    live_short_gap = _status_payload(state="LIVE", is_live=True, minute=12)
+    live_short_gap["live"]["next_event_minute"] = 15
+    live_long_gap = _status_payload(state="LIVE", is_live=True, minute=45)
+    live_long_gap["live"]["next_event_minute"] = 60
+    live_no_hint = _status_payload(state="LIVE", is_live=True, minute=88)
+    live_no_hint["live"]["next_event_minute"] = None
+    finished = _status_payload(state="FINISHED", is_live=False, minute=90)
+    client.fetch_status.side_effect = [live_short_gap, live_long_gap, live_no_hint, finished]
+
+    # Default auto_export=False skips post-match export.
+    coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(hass, client)
+
+    # 1. Next event in 3 minutes -> sleep 3m
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(minutes=3)
+
+    # 2. Next event in 15 minutes (halftime) -> capped at 5m
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(minutes=5)
+
+    # 3. No next_event_minute hint -> fallback to 60s
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(seconds=60)
+
+    # 4. LIVE -> FINISHED with default auto_export=False -> no automatic export
+    asyncio.run(coordinator._async_update_data())
+    assert coordinator.update_interval == timedelta(hours=6)
+    client.export_markdown.assert_not_called()
+
+
+def test_options_flow_toggles_auto_export(ha_modules):
+    entry = SimpleNamespace(options={})
+    flow = ha_modules.config_flow.HattrickConfigFlow.async_get_options_flow(entry)
+
+    form = asyncio.run(flow.async_step_init())
+    assert form["type"] == "form"
+    assert form["step_id"] == "init"
+
+    saved = asyncio.run(flow.async_step_init({"auto_export_after_match": True}))
+    assert saved["type"] == "create_entry"
+    assert saved["data"] == {"auto_export_after_match": True}
 
 
 def test_sensor_entity_id_state_and_dashboard_attributes(ha_modules):
     hass = _FakeHass()
     client = MagicMock()
-    coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(hass, client)
+    coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(
+        hass, client, auto_export=True
+    )
     coordinator.data = _status_payload(state="SCHEDULED")
     entry = SimpleNamespace(entry_id="entry_1")
 

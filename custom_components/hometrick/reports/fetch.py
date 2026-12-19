@@ -150,8 +150,16 @@ def _merge_role(start_role: str, end_role: str) -> str:
     return start_role if start_role != "-" else end_role
 
 
-def _fetch_lineup_roles(chpp: Any, match_id: int, focus_team_id: int) -> tuple[str, str]:
-    """Fetch set pieces taker and captain roles for one match lineup."""
+def _fetch_lineup_roles(
+    chpp: Any,
+    match_id: int,
+    focus_team_id: int,
+    match_cache: dict[tuple[Any, ...], Any] | None = None,
+) -> tuple[str, str]:
+    """Fetch set pieces taker and captain roles for one finished match lineup, with optional cache."""
+    cache_key = ("lineup_roles", match_id, focus_team_id)
+    if match_cache is not None and cache_key in match_cache:
+        return match_cache[cache_key]
     try:
         lineup = chpp.xml_match_lineup(match_id=match_id, team_id=focus_team_id)
     except Exception:
@@ -160,7 +168,28 @@ def _fetch_lineup_roles(chpp: Any, match_id: int, focus_team_id: int) -> tuple[s
     team_lineup = getattr(lineup, "team", None)
     start_sp, start_cap = _extract_roles_from_list(getattr(team_lineup, "starting_lineup", None))
     end_sp, end_cap = _extract_roles_from_list(getattr(team_lineup, "lineup", None))
-    return _merge_role(start_sp, end_sp), _merge_role(start_cap, end_cap)
+    roles = (_merge_role(start_sp, end_sp), _merge_role(start_cap, end_cap))
+    if match_cache is not None:
+        match_cache[cache_key] = roles
+    return roles
+
+
+def _fetch_match_details(
+    chpp: Any,
+    match_id: int,
+    include_review: bool,
+    match_cache: dict[tuple[Any, ...], Any] | None = None,
+) -> Any:
+    """Fetch immutable finished-match details, reusing cached XML when available."""
+    if match_cache is not None:
+        if ("details", match_id, True) in match_cache:
+            return match_cache[("details", match_id, True)]
+        if not include_review and ("details", match_id, False) in match_cache:
+            return match_cache[("details", match_id, False)]
+    details = chpp.xml_match_details(match_id=match_id, match_events=include_review)
+    if match_cache is not None and getattr(details, "match", None) is not None:
+        match_cache[("details", match_id, include_review)] = details
+    return details
 
 
 def _format_team_tactic(team_obj: Any, translator: Translator) -> str:
@@ -345,11 +374,12 @@ def _build_match_snapshot(
     reference_time: datetime | None = None,
     max_age_days: int = MAX_SCOUTING_MATCH_AGE_DAYS,
     include_review: bool = False,
+    match_cache: dict[tuple[Any, ...], Any] | None = None,
 ) -> dict[str, Any] | None:
     """Build normalised ratings, tactics, and role snapshot for one finished match."""
     translator = translator or default_translator()
     match_id = int(getattr(match_item, "id", 0))
-    details = chpp.xml_match_details(match_id=match_id, match_events=include_review)
+    details = _fetch_match_details(chpp, match_id, include_review, match_cache=match_cache)
     match_data = getattr(details, "match", None)
     if match_data is None:
         return None
@@ -369,7 +399,9 @@ def _build_match_snapshot(
     if _is_stale_match(match_datetime, reference_time, max_age_days):
         return None
 
-    set_pieces_taker, captain = _fetch_lineup_roles(chpp, match_id, focus_team_id)
+    set_pieces_taker, captain = _fetch_lineup_roles(
+        chpp, match_id, focus_team_id, match_cache=match_cache
+    )
     snapshot: dict[str, Any] = {
         "match_id": match_id,
         "date": match_datetime.strftime("%Y-%m-%d %H:%M") if match_datetime else "-",
@@ -401,6 +433,7 @@ def _fetch_match_snapshots(
     translator: Translator | None = None,
     reference_time: datetime | None = None,
     capture_first_review: bool = False,
+    match_cache: dict[tuple[Any, ...], Any] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     """Fetch snapshots for finished matches and optionally capture the newest match review."""
     snapshots: list[dict[str, Any]] = []
@@ -415,6 +448,7 @@ def _fetch_match_snapshots(
             translator=translator,
             reference_time=reference_time,
             include_review=want_review,
+            match_cache=match_cache,
         )
         if snapshot is not None:
             if want_review:
@@ -430,6 +464,7 @@ def _fetch_opponent_context(
     resolved_team_id: int,
     translator: Translator | None = None,
     reference_time: datetime | None = None,
+    match_cache: dict[tuple[Any, ...], Any] | None = None,
 ) -> dict[str, Any]:
     """Gather next opponent details, recent match snapshots, and our submitted match orders."""
     context: dict[str, Any] = {
@@ -473,6 +508,7 @@ def _fetch_opponent_context(
             opponent_finished_matches,
             translator=translator,
             reference_time=reference_time,
+            match_cache=match_cache,
         )
         context["opponent_snapshots"] = opponent_snapshots
 
@@ -563,6 +599,7 @@ def export_dossiers(
     output_dir: str | Path = "exports",
     include_series: bool = False,
     translator: Translator | None = None,
+    match_cache: dict[tuple[Any, ...], Any] | None = None,
 ) -> dict[str, Path]:
     """Generate `01_squad_and_training.md`, `02_next_match_scouting.md`, and optionally `03_series_and_strategy.md`."""
     translator = translator or default_translator()
@@ -595,6 +632,7 @@ def export_dossiers(
         translator=translator,
         reference_time=now,
         capture_first_review=True,
+        match_cache=match_cache,
     )
     opponent_context = _fetch_opponent_context(
         chpp,
@@ -603,6 +641,7 @@ def export_dossiers(
         resolved_team_id,
         translator=translator,
         reference_time=now,
+        match_cache=match_cache,
     )
 
     # 4. Render and write Markdown dossiers.

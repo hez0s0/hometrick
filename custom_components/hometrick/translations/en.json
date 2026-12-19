@@ -29,5 +29,16 @@
     "abort": {
       "already_configured": "This Hattrick team is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "HomeTrick Options",
+        "description": "Configure optional features for your Hattrick integration.",
+        "data": {
+          "auto_export_after_match": "Automatically export Markdown dossiers after matches finish"
+        }
+      }
+    }
   }
 }

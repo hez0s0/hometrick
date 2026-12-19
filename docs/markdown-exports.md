@@ -58,8 +58,9 @@ All heavy dossier endpoints are called **only** inside `HattrickClient.export_ma
 
 For completeness, the periodic Home Assistant sensor uses a minimal set of endpoints:
 
-- **Idle / Scheduled (every 15m)**: `xml_team_details`, `xml_league_details`, `xml_economy`, `xml_matches`
-- **Live / Imminent (`kickoff - 5m`, every 60s)**: adds `xml_live` (`live` endpoint)
+- **Idle / Scheduled (every 6h, 1h if lineup unset within 6h of kickoff, plus automatic wakeup at `kickoff - 5m`)**: `xml_team_details`, `xml_league_details`, `xml_economy`, `xml_training`, `xml_matches`
+- **Live / Imminent (`kickoff - 5m`, 60s–5m via `next_event_minute`)**: initial transition runs the full snapshot plus `xml_live`; subsequent live polls query **only `xml_live`** (reusing cached club data and sleeping to `next_event_minute`, capped at 5m) until full time, then resume full idle refreshes (with a 15-minute post-kickoff fallback if no live data appears)
+- **Finished-match cache & opt-in auto-export**: `xml_match_details` and `xml_match_lineup` for finished matches are cached in memory across exports; automatic post-match export is opt-in via the Home Assistant integration options (`auto_export_after_match`)
 
 ---
 

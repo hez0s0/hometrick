@@ -86,6 +86,7 @@ Add these repository secrets under **Settings -> Secrets and variables -> Action
 | :--- | :--- |
 | `SCW_ACCESS_KEY` | Access key of the dedicated IAM application |
 | `SCW_SECRET_KEY` | Secret key of the dedicated IAM application |
+| `SCW_DEFAULT_ORGANIZATION_ID` | UUID of the Scaleway Organisation (required by `scw` CLI) |
 | `SCW_DEFAULT_PROJECT_ID` | UUID of the Scaleway Project hosting the function namespace |
 | `SCW_REGION` | Region of the namespace, e.g. `fr-par` or `nl-ams` |
 | `SCW_FUNCTION_ID` | UUID of the existing `hometrick-proxy` function |

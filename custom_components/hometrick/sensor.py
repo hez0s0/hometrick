@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant  # type: ignore
 from homeassistant.helpers.entity_platform import AddEntitiesCallback  # type: ignore
 from homeassistant.helpers.update_coordinator import CoordinatorEntity  # type: ignore
 
-from .const import DOMAIN, STATUS_ATTRIBUTES
+from .const import DOMAIN, SENSOR_ENTITY_ID, STATE_IDLE, STATUS_ATTRIBUTES
 from .coordinator import HattrickDataUpdateCoordinator
 
 
@@ -44,13 +44,13 @@ class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], Sen
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry.entry_id}_status"
         # Pinned to match the Lovelace dashboard card contract.
-        self.entity_id = "sensor.hometrick_status"
+        self.entity_id = SENSOR_ENTITY_ID
 
     @property
     def native_value(self) -> str:
         """Return the current match state (`IDLE`, `SCHEDULED`, `LIVE`, or `FINISHED`)."""
         data = self.coordinator.data or {}
-        return str(data.get("state", "IDLE"))
+        return str(data.get("state", STATE_IDLE))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

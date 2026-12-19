@@ -24,9 +24,22 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from pychpp import CHPP
+import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
-from .auth import exchange_pin, get_auth_url
-from .const import PRE_MATCH_WINDOW_HOURS
+from .auth import default_proxy_url, exchange_pin, get_auth_url
+from .const import (
+    CHPP_LIVE_ACTION_VIEW_ALL,
+    HEADER_CHPP_TOKEN,
+    HEADER_CHPP_TOKEN_SECRET,
+    PRE_MATCH_WINDOW_HOURS,
+    PROXY_ROUTE_CHPP,
+    STATE_FINISHED,
+    STATE_IDLE,
+    STATE_LIVE,
+    STATE_SCHEDULED,
+)
 from .formatting import (
     DEFAULT_TIMEZONE,
     FAN_MOOD_NAMES,
@@ -54,7 +67,9 @@ __all__ = [
     "SERIES_REPORT_FILENAME",
     "SQUAD_REPORT_FILENAME",
     "HattrickClient",
+    "ProxyCHPP",
     "classify_event_type",
+    "default_proxy_url",
     "exchange_pin",
     "format_sector_rating",
     "format_skill",
@@ -84,6 +99,41 @@ def _convert_currency(amount: int, rate: float) -> int:
     return round(amount / rate) if rate > 0 else amount
 
 
+class ProxyCHPP(CHPP):
+    """CHPP subclass that routes XML requests through the stateless OAuth signing proxy."""
+
+    def __init__(
+        self,
+        proxy_url: str,
+        access_token_key: str,
+        access_token_secret: str,
+    ) -> None:
+        """Initialise a proxy-backed CHPP client using only user access tokens."""
+        super().__init__(
+            consumer_key="",
+            consumer_secret="",
+            access_token_key=access_token_key,
+            access_token_secret=access_token_secret,
+        )
+        self.proxy_url = proxy_url.strip().rstrip("/")
+        self.base_url = f"{self.proxy_url}{PROXY_ROUTE_CHPP}"
+
+    def open_session(self) -> None:
+        """Open a plain HTTP session sending user OAuth tokens via proxy headers."""
+        session = requests.Session()
+        session.headers.update(
+            {
+                HEADER_CHPP_TOKEN: self.access_token_key or "",
+                HEADER_CHPP_TOKEN_SECRET: self.access_token_secret or "",
+            }
+        )
+        retry_strategy = Retry(total=5, redirect=5, backoff_factor=0.5)
+        adapter = HTTPAdapter(max_retries=retry_strategy)
+        session.mount("https://", adapter)
+        session.mount("http://", adapter)
+        self.session = session
+
+
 class HattrickClient:
     """High-level CHPP wrapper shared by Home Assistant and the standalone CLI.
 
@@ -105,6 +155,7 @@ class HattrickClient:
         chpp_client: Any | None = None,
         now_fn: Callable[[], datetime] | None = None,
         language: str | None = None,
+        proxy_url: str = "",
     ) -> None:
         """Initialise the CHPP client, timezone, and translator cache."""
         self.team_id = team_id or None
@@ -116,11 +167,22 @@ class HattrickClient:
         self._last_status: dict[str, Any] | None = None
         self._active_live_match: Any | None = None
         self._active_match_kickoff: datetime | None = None
+        clean_proxy = proxy_url.strip().rstrip("/")
         if chpp_client is not None:
             self.chpp = chpp_client
+        elif clean_proxy:
+            if not (access_token and access_token_secret):
+                raise ValueError("Proxy mode requires access_token and access_token_secret")
+            self.chpp = ProxyCHPP(
+                proxy_url=clean_proxy,
+                access_token_key=access_token,
+                access_token_secret=access_token_secret,
+            )
         else:
             if not (consumer_key and consumer_secret and access_token and access_token_secret):
-                raise ValueError("All four CHPP OAuth credentials are required")
+                raise ValueError(
+                    "All four CHPP OAuth credentials or proxy_url with access tokens are required"
+                )
             self.chpp = CHPP(
                 consumer_key=consumer_key,
                 consumer_secret=consumer_secret,
@@ -254,29 +316,29 @@ class HattrickClient:
             live_payload, live_active, live_finished = self._fetch_live_payload(active_match)
             # State precedence: LIVE > FINISHED > SCHEDULED > IDLE.
             if live_active:
-                return "LIVE", live_payload
+                return STATE_LIVE, live_payload
             if live_finished:
-                return "FINISHED", live_payload
-            return ("SCHEDULED" if next_match is not None else "IDLE"), live_payload
+                return STATE_FINISHED, live_payload
+            return (STATE_SCHEDULED if next_match is not None else STATE_IDLE), live_payload
 
         if ongoing_match is not None:
-            return "LIVE", live_payload
+            return STATE_LIVE, live_payload
         if next_match is not None:
-            return "SCHEDULED", live_payload
+            return STATE_SCHEDULED, live_payload
         if last_finished is not None:
-            return "FINISHED", live_payload
-        return "IDLE", live_payload
+            return STATE_FINISHED, live_payload
+        return STATE_IDLE, live_payload
 
     def _resolve_fast_path_state(
         self, live_active: bool, live_finished: bool, now: datetime
     ) -> str | None:
         """Return next state for a live fast-path poll, or None to fall back to full fetch."""
         if live_active:
-            return "LIVE"
+            return STATE_LIVE
         if live_finished:
             self._active_live_match = None
             self._active_match_kickoff = None
-            return "FINISHED"
+            return STATE_FINISHED
         # Fall back to full refresh if kickoff passed without live data (e.g. walkover).
         if (
             self._active_match_kickoff is not None
@@ -285,7 +347,11 @@ class HattrickClient:
             self._active_live_match = None
             self._active_match_kickoff = None
             return None
-        return "SCHEDULED" if self._last_status and self._last_status.get("next_match") else "IDLE"
+        return (
+            STATE_SCHEDULED
+            if self._last_status and self._last_status.get("next_match")
+            else STATE_IDLE
+        )
 
     def _try_live_fast_path(
         self,
@@ -335,7 +401,7 @@ class HattrickClient:
             and next_match_payload["hours_until"] <= PRE_MATCH_WINDOW_HOURS
         )
         active_match = ongoing_match or (next_match if imminent else None)
-        if include_live is not False and active_match is not None and status["state"] != "FINISHED":
+        if include_live is not False and active_match is not None and status["state"] != STATE_FINISHED:
             self._active_live_match = active_match
             self._active_match_kickoff = _to_datetime(
                 getattr(active_match, "date", None), self.timezone
@@ -528,7 +594,7 @@ class HattrickClient:
         match_id = int(getattr(match, "id", 0))
         payload = self._empty_live_payload(match)
         live_response = self.chpp.xml_live(
-            action_type="viewAll",
+            action_type=CHPP_LIVE_ACTION_VIEW_ALL,
             match_id=match_id,
             use_live_events_and_texts=True,
         )

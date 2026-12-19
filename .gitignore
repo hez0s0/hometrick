@@ -20,6 +20,12 @@ htmlcov/
 .env
 .env.*
 !.env.example
+proxy/.env
+
+# Scaleway Serverless Functions build artifacts
+proxy/dist/
+proxy/node_modules/
+proxy/*.zip
 
 # IDE and editor files
 .idea/

@@ -13,7 +13,7 @@ This repository contains a pure **Python 3.12+** **HACS Custom Integration** and
 | **Runtime** | Home Assistant (Python 3.12+) | Pure Python HACS integration; no cross-compilation or extra container |
 | **Timezone** | Home Assistant local timezone (`zoneinfo`, e.g., `Europe/Amsterdam`) | All match kickoffs & timers normalised to local time |
 | **HA Deployment Path** | `<ha-config>/custom_components/hometrick/` | Installed via HACS or copied manually, then restart Home Assistant |
-| **Secrets Policy** | Stored securely outside git | HA stores OAuth tokens in `.storage/core.config_entries`; PC CLI loads `.env` |
+| **Secrets Policy** | Stored securely outside git | HA stores OAuth tokens in `.storage/core.config_entries` (no consumer secrets in proxy mode); PC CLI loads `.env`; proxy holds consumer secrets in Scaleway Function Secrets |
 | **Dashboard UI** | Lovelace dashboard (`examples/dashboards/hometrick_dashboard.yaml`) | Consumes `sensor.hometrick_status` attributes directly |
 
 ---
@@ -29,10 +29,11 @@ hometrick/
 ├── custom_components/
 │   └── hometrick/
 │       ├── __init__.py              # HA-free top-level or guarded HA imports so CLI can import client.py cleanly
-│       ├── auth.py                  # CHPP OAuth 1.0a PIN-flow helpers (`get_auth_url`, `exchange_pin`)
+│       ├── auth.py                  # CHPP OAuth 1.0a PIN-flow helpers (`get_auth_url`, `exchange_pin`, direct or proxy)
 │       ├── formatting.py            # Lookup tables, constants, and pure formatting/date helpers
-│       ├── client.py                # Shared `HattrickClient`, `sensor.hometrick_status` state builder & re-exports
+│       ├── client.py                # Shared `HattrickClient`, `ProxyCHPP`, `sensor.hometrick_status` state builder & re-exports
 │       └── reports/                 # Dossier CHPP fetching (`fetch.py`) and Markdown renderers (`squad.py`, `scouting.py`, `series.py`)
+├── proxy/                           # Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy (TypeScript + Web Crypto)
 ├── cli/
 │   ├── auth_cli.py                  # Interactive OAuth 1.0a PIN exchange for local `.env`
 │   └── export_md.py                 # Standalone Markdown dossier exporter
@@ -40,7 +41,8 @@ hometrick/
 ├── tests/                           # pytest unit tests with mocked `pychpp` models
 ├── testdata/                        # Reference CHPP XML fixtures
 └── docs/
-    └── setup-and-oauth.md           # CHPP OAuth & CLI setup guide
+    ├── setup-and-oauth.md           # CHPP OAuth & CLI setup guide
+    └── proxy-deployment.md          # Scaleway Serverless Functions proxy deployment & debugging guide
 ```
 
 ---

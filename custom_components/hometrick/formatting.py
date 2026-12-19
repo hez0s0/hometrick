@@ -8,6 +8,16 @@ import re
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from .const import (
+    CHPP_MATCH_STATUS_FINISHED,
+    CHPP_MATCH_STATUS_ONGOING,
+    CHPP_MATCH_STATUS_UPCOMING,
+    EVENT_TYPE_CARD,
+    EVENT_TYPE_GOAL,
+    EVENT_TYPE_INFO,
+    EVENT_TYPE_INJURY,
+)
+
 DEFAULT_TIMEZONE = "Europe/Amsterdam"
 SQUAD_REPORT_FILENAME = "01_squad_and_training.md"
 SCOUTING_REPORT_FILENAME = "02_next_match_scouting.md"
@@ -237,19 +247,19 @@ def _in_ranges(code: int, ranges: tuple[tuple[int, int], ...]) -> bool:
 def classify_event_type(event_key: int | str | None) -> str:
     """Classify a Hattrick live event type ID into GOAL, CARD, INJURY, or INFO."""
     if event_key is None:
-        return "INFO"
+        return EVENT_TYPE_INFO
     try:
         # CHPP event keys use '<type_id>_<variant>' format.
         code = int(str(event_key).split("_")[0])
     except ValueError:
-        return "INFO"
+        return EVENT_TYPE_INFO
     if _in_ranges(code, _EVENT_GOAL_RANGES):
-        return "GOAL"
+        return EVENT_TYPE_GOAL
     if _in_ranges(code, _EVENT_CARD_RANGES):
-        return "CARD"
+        return EVENT_TYPE_CARD
     if _in_ranges(code, _EVENT_INJURY_RANGES):
-        return "INJURY"
-    return "INFO"
+        return EVENT_TYPE_INJURY
+    return EVENT_TYPE_INFO
 
 
 def _strip_html(text: str | None) -> str:
@@ -347,11 +357,11 @@ def partition_matches(
     for match in matches:
         status = str(getattr(match, "status", "") or "").strip().upper()
         kickoff = _to_datetime(getattr(match, "date", None), local_timezone)
-        if status == "ONGOING":
+        if status == CHPP_MATCH_STATUS_ONGOING:
             ongoing = match
-        elif status == "UPCOMING" and kickoff is not None:
+        elif status == CHPP_MATCH_STATUS_UPCOMING and kickoff is not None:
             upcoming.append((kickoff, match))
-        elif status == "FINISHED" and kickoff is not None:
+        elif status == CHPP_MATCH_STATUS_FINISHED and kickoff is not None:
             finished.append((kickoff, match))
 
     upcoming.sort(key=lambda pair: pair[0])

@@ -23,7 +23,7 @@ flowchart TD
     end
 
     subgraph CORE["HA-Free Core (custom_components/hometrick/)"]
-        CLIENT["client.py (HattrickClient)"]
+        CLIENT["client.py (HattrickClient & ProxyCHPP)"]
         AUTH["auth.py (OAuth PIN helpers)"]
         CONST["const.py & formatting.py"]
         I18N["i18n.py (Translator & locales)"]
@@ -31,6 +31,7 @@ flowchart TD
         REND["reports/squad.py, scouting.py, series.py"]
     end
 
+    PROXY["Scaleway Proxy (proxy/, optional stateless EU OAuth signer)"]
     CHPP["Hattrick CHPP API (via pychpp)"]
 
     CF --> AUTH
@@ -45,6 +46,9 @@ flowchart TD
     CLIENT --> I18N
     CLIENT --> FETCH
     FETCH --> REND
+    CLIENT --> PROXY
+    AUTH --> PROXY
+    PROXY --> CHPP
     CLIENT --> CHPP
     AUTH --> CHPP
     I18N --> CHPP
@@ -99,8 +103,16 @@ Language resolution order: explicit override (`--lang` / `HATTRICK_LANG` / servi
 - **Sector matchups:** `scouting.py` pairs mirrored pitch flanks (for example, our right defence against the opponent's left attack) to compute head-to-head sector deltas.
 - **Series report opt-in:** `03_series_and_strategy.md` fetches squad data for every rival in the league, so it is opt-in (`--series`) to avoid unnecessary CHPP traffic on routine runs.
 
-## 6. Design Constraints
+## 6. Stateless OAuth Signing Proxy & Privacy
+
+To let HACS and CLI users authorise via OAuth PIN without distributing the developer's CHPP consumer secret, HomeTrick supports an optional stateless TypeScript proxy in `proxy/` (deployed on Scaleway Serverless Functions in the EU):
+
+- **`ProxyCHPP` transport (`client.py`):** Subclasses `pychpp.CHPP`, points `base_url` at `<proxy_url>/chpp`, and replaces `open_session()` with a plain `requests.Session` carrying `X-CHPP-Token` and `X-CHPP-Token-Secret`. All existing `pychpp` XML models (`xml_team_details`, `xml_live`, `xml_players`, etc.) continue working unchanged.
+- **Zero consumer secrets in HA storage:** Proxy-mode config entries store only `proxy_url`, `access_token`, `access_token_secret`, `team_id`, and `team_name`. Legacy 4-credential entries remain supported in `async_setup_entry`.
+- **Privacy model:** User access tokens transit the proxy in memory strictly to compute the OAuth 1.0a HMAC-SHA1 signature and are never persisted, cached, or logged. Logs contain only `{ file, action, client, status, ms }` with an 8-character SHA-256 hash prefix for `client`. See [proxy-deployment.md](proxy-deployment.md) for deployment and debugging instructions.
+
+## 7. Design Constraints
 
 - **Read-only OAuth:** Never request write scopes; OAuth 1.0a stays strictly read-only.
 - **Zero extra containers:** Runs natively inside Home Assistant as a pure Python HACS custom integration.
-- **Zero secrets in git:** Credentials live in HA `.storage/core.config_entries` (production) or gitignored `.env` (local CLI).
+- **Zero secrets in git:** Credentials live in HA `.storage/core.config_entries` (production), gitignored `.env` (local CLI), or Scaleway Function Secrets.

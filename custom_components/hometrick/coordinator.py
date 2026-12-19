@@ -25,11 +25,16 @@ from .const import (
     DEFAULT_EXPORT_SUBDIR,
     DOMAIN,
     EVENT_MATCH_EVENT,
+    EVENT_TYPE_INFO,
     POLL_INTERVAL_IDLE,
     POLL_INTERVAL_LINEUP_CHECK,
     POLL_INTERVAL_LIVE,
     POLL_INTERVAL_LIVE_MAX,
     PRE_MATCH_WINDOW_HOURS,
+    STATE_FINISHED,
+    STATE_IDLE,
+    STATE_LIVE,
+    STATE_SCHEDULED,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -78,7 +83,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except Exception as error:
             raise UpdateFailed(f"Error fetching Hattrick status: {error}") from error
 
-        state = str(data.get("state", "IDLE"))
+        state = str(data.get("state", STATE_IDLE))
         next_match = data.get("next_match") or {}
         live = data.get("live") or {}
 
@@ -87,7 +92,11 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._dispatch_live_events(state, live)
 
         # Auto-export Markdown dossiers once on LIVE -> FINISHED when opted in.
-        if self.auto_export and self._previous_state == "LIVE" and state == "FINISHED":
+        if (
+            self.auto_export
+            and self._previous_state == STATE_LIVE
+            and state == STATE_FINISHED
+        ):
             await self._safe_export_markdown()
 
         self._previous_state = state
@@ -112,10 +121,10 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         live: dict[str, Any] | None = None,
     ) -> timedelta:
         """Compute next refresh interval: live event-aware, smart kickoff wakeup, or 6h idle."""
-        if state == "LIVE":
+        if state == STATE_LIVE:
             return self._live_polling_interval(live)
         hours_until = next_match.get("hours_until")
-        if state != "SCHEDULED" or hours_until is None:
+        if state != STATE_SCHEDULED or hours_until is None:
             return POLL_INTERVAL_IDLE
 
         hours_float = float(hours_until)
@@ -161,7 +170,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 {
                     "event_id": last_event_id,
                     "match_id": match_id,
-                    "type": str(live.get("last_event_type", "INFO")),
+                    "type": str(live.get("last_event_type", EVENT_TYPE_INFO)),
                     "text": str(live.get("last_event_text", "")),
                     "home_goals": home_goals,
                     "away_goals": away_goals,
@@ -172,7 +181,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             {
                 "event_id": int(event.get("id", 0) or 0),
                 "match_id": match_id,
-                "type": str(event.get("type", "INFO")),
+                "type": str(event.get("type", EVENT_TYPE_INFO)),
                 "text": str(event.get("text", "")),
                 "home_goals": home_goals,
                 "away_goals": away_goals,
@@ -189,7 +198,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._last_live_match_id = match_id
             self._last_event_id = 0
 
-        if state != "LIVE" and not live.get("is_live"):
+        if state != STATE_LIVE and not live.get("is_live"):
             return
 
         last_event_id = int(live.get("last_event_id", 0) or 0)

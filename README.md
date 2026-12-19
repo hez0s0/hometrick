@@ -33,9 +33,12 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 ## ⚙️ Configuration
 
-1. Request a **Consumer Key** and **Consumer Secret** from the [Hattrick CHPP Portal](https://chpp.hattrick.org/).
-2. In Home Assistant, go to **Settings → Devices & Services → Add Integration → Hattrick**.
-3. Enter your CHPP Consumer Key & Secret, open the authorisation link, and paste back the OAuth PIN.
+HomeTrick supports two OAuth 1.0a modes (both strictly read-only):
+
+- **Proxy Mode (recommended when `DEFAULT_PROXY_URL` or `HOMETRICK_PROXY_URL` is configured):** In Home Assistant, go to **Settings → Devices & Services → Add Integration → Hattrick**. You land directly on the OAuth authorisation link + PIN step — no CHPP Consumer Key or Secret is required.
+- **Direct Developer Mode:** Request a **Consumer Key** and **Consumer Secret** from the [Hattrick CHPP Portal](https://chpp.hattrick.org/), add the integration in Home Assistant, enter your keys, open the authorisation link, and paste back the OAuth PIN.
+
+> 🔒 **Privacy Disclosure (Proxy Mode):** When using the stateless OAuth signing proxy (Scaleway Serverless Functions, EU), your Hattrick OAuth access token and secret transit the proxy in memory on each CHPP request so the proxy can compute the OAuth 1.0a HMAC-SHA1 signature. The proxy stores no user tokens or secrets and logs only `{ file, action, client, status, ms }` where `client` is an 8-character SHA-256 prefix. If you prefer direct Hattrick-to-Home-Assistant communication, use Direct Developer Mode or self-host the proxy (see [Scaleway Proxy Deployment Guide](docs/proxy-deployment.md)).
 
 > 📸 **Screenshot Placeholder — Config Flow & OAuth Setup**
 > _Add a screenshot of the Home Assistant config flow / OAuth PIN step here (e.g., `docs/images/config-flow.png`)._
@@ -96,7 +99,7 @@ python -m pip install -e ".[dev]"
 ```
 
 ### 2. Configure `.env` & Authorise
-1. Copy `.env.example` to `.env` (`cp .env.example .env`) and fill in `CHPP_CONSUMER_KEY` and `CHPP_CONSUMER_SECRET`.
+1. Copy `.env.example` to `.env` (`cp .env.example .env`) and set either `HOMETRICK_PROXY_URL` (proxy mode, no consumer keys needed) or `CHPP_CONSUMER_KEY` and `CHPP_CONSUMER_SECRET` (direct mode).
 2. Run the interactive OAuth PIN exchange:
    ```bash
    python -m cli.auth_cli
@@ -126,6 +129,7 @@ Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-i
 ```text
 hometrick/
 ├── custom_components/hometrick/  # HACS integration & shared HA-free CHPP client
+├── proxy/                       # Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy
 ├── blueprints/automation/       # Home Assistant automation blueprints (Matchday Radio)
 ├── examples/dashboards/         # Stock Home Assistant Lovelace dashboard YAML
 ├── cli/                         # Standalone PC scripts (auth_cli.py, export_md.py)
@@ -139,5 +143,7 @@ hometrick/
 ## 📚 Documentation
 
 - [Setup & OAuth Guide](docs/setup-and-oauth.md)
+- [Scaleway Proxy Deployment & Debugging Guide](docs/proxy-deployment.md)
 - [Markdown Exports & CHPP Endpoint Reference](docs/markdown-exports.md)
+- [Architecture & Design](docs/design.md)
 - [Architecture & Agent Guide](AGENTS.md)

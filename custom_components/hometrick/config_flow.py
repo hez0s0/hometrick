@@ -19,7 +19,7 @@ from homeassistant import config_entries  # type: ignore
 from homeassistant.data_entry_flow import FlowResult  # type: ignore
 import voluptuous as vol  # type: ignore
 
-from .client import DEFAULT_TIMEZONE, HattrickClient, exchange_pin, get_auth_url
+from .client import DEFAULT_TIMEZONE, HattrickClient, default_proxy_url, exchange_pin, get_auth_url
 from .const import (
     CONF_ACCESS_TOKEN,
     CONF_ACCESS_TOKEN_SECRET,
@@ -27,18 +27,27 @@ from .const import (
     CONF_CONSUMER_KEY,
     CONF_CONSUMER_SECRET,
     CONF_PIN_CODE,
+    CONF_PROXY_URL,
     CONF_TEAM_ID,
     CONF_TEAM_NAME,
     DEFAULT_CONSUMER_KEY,
     DEFAULT_CONSUMER_SECRET,
     DOMAIN,
+    ENV_CONSUMER_KEY,
+    ENV_CONSUMER_SECRET,
+    ERROR_CANNOT_CONNECT,
+    ERROR_INVALID_AUTH,
+    ERROR_MISSING_CONSUMER_CREDENTIALS,
+    STEP_INIT,
+    STEP_PIN,
+    STEP_USER,
 )
 
 
 def _default_consumer_credentials() -> tuple[str, str]:
     """Read default CHPP consumer credentials from constants or environment variables."""
-    key = (DEFAULT_CONSUMER_KEY or os.getenv("CHPP_CONSUMER_KEY", "")).strip()
-    secret = (DEFAULT_CONSUMER_SECRET or os.getenv("CHPP_CONSUMER_SECRET", "")).strip()
+    key = (DEFAULT_CONSUMER_KEY or os.getenv(ENV_CONSUMER_KEY, "")).strip()
+    secret = (DEFAULT_CONSUMER_SECRET or os.getenv(ENV_CONSUMER_SECRET, "")).strip()
     return key, secret
 
 
@@ -57,19 +66,28 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Initialise transient OAuth flow state."""
         self._consumer_key: str = ""
         self._consumer_secret: str = ""
+        self._proxy_url: str = ""
         self._team_id: int | None = None
         self._auth: dict[str, str] | None = None
 
-    async def _async_request_auth(self, key: str, secret: str) -> str | None:
-        """Store consumer credentials and fetch an OAuth 1.0a authorisation URL."""
+    async def _async_request_auth(
+        self, key: str = "", secret: str = "", proxy_url: str = ""
+    ) -> str | None:
+        """Store OAuth mode settings and fetch an OAuth 1.0a authorisation URL."""
         self._consumer_key = key
         self._consumer_secret = secret
+        self._proxy_url = proxy_url.strip().rstrip("/")
         try:
-            self._auth = await self.hass.async_add_executor_job(
-                get_auth_url, self._consumer_key, self._consumer_secret
-            )
+            if self._proxy_url:
+                self._auth = await self.hass.async_add_executor_job(
+                    lambda: get_auth_url(proxy_url=self._proxy_url)
+                )
+            else:
+                self._auth = await self.hass.async_add_executor_job(
+                    get_auth_url, self._consumer_key, self._consumer_secret
+                )
         except Exception:
-            return "cannot_connect"
+            return ERROR_CANNOT_CONNECT
         return None
 
     async def _async_exchange_pin(
@@ -77,14 +95,24 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> tuple[dict[str, str], dict[str, Any]]:
         """Exchange an OAuth PIN for access tokens and fetch initial team status."""
         assert self._auth is not None
-        tokens = await self.hass.async_add_executor_job(
-            exchange_pin,
-            self._consumer_key,
-            self._consumer_secret,
-            self._auth["request_token"],
-            self._auth["request_token_secret"],
-            pin_code,
-        )
+        if self._proxy_url:
+            tokens = await self.hass.async_add_executor_job(
+                lambda: exchange_pin(
+                    request_token=self._auth["request_token"],
+                    request_token_secret=self._auth["request_token_secret"],
+                    pin=pin_code,
+                    proxy_url=self._proxy_url,
+                )
+            )
+        else:
+            tokens = await self.hass.async_add_executor_job(
+                exchange_pin,
+                self._consumer_key,
+                self._consumer_secret,
+                self._auth["request_token"],
+                self._auth["request_token_secret"],
+                pin_code,
+            )
         timezone_name = getattr(self.hass.config, "time_zone", None) or DEFAULT_TIMEZONE
         client = HattrickClient(
             consumer_key=self._consumer_key,
@@ -93,6 +121,7 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             access_token_secret=tokens["access_token_secret"],
             team_id=self._team_id,
             timezone_name=timezone_name,
+            proxy_url=self._proxy_url,
         )
         status = await self.hass.async_add_executor_job(
             client.fetch_status, self._team_id, False
@@ -108,18 +137,24 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         raw_team_id = user_input.get(CONF_TEAM_ID, 0)
         self._team_id = int(raw_team_id) if raw_team_id else None
         if not (key and secret):
-            return "missing_consumer_credentials"
+            return ERROR_MISSING_CONSUMER_CREDENTIALS
         return await self._async_request_auth(key, secret)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
-        """Step 1: resolve CHPP consumer credentials and request an OAuth 1.0a URL."""
+        """Step 1: resolve proxy or CHPP consumer credentials and request an OAuth 1.0a URL."""
         errors: dict[str, str] = {}
+        proxy_url = default_proxy_url()
         default_key, default_secret = _default_consumer_credentials()
 
-        # Skip Step 1 when default/env consumer credentials exist so user lands on PIN step.
-        if user_input is None and default_key and default_secret:
+        # Skip Step 1 when a signing proxy or default/env consumer credentials exist.
+        if user_input is None and proxy_url:
+            error = await self._async_request_auth(proxy_url=proxy_url)
+            if not error:
+                return await self.async_step_pin()
+            errors["base"] = error
+        elif user_input is None and default_key and default_secret:
             error = await self._async_request_auth(default_key, default_secret)
             if not error:
                 return await self.async_step_pin()
@@ -137,7 +172,7 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 vol.Optional(CONF_TEAM_ID, default=0): int,
             }
         )
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id=STEP_USER, data_schema=schema, errors=errors)
 
     def _has_override_credentials(self, user_input: dict[str, Any]) -> tuple[str, str] | None:
         """Return new consumer credentials if Step 2 submitted different non-empty keys."""
@@ -157,17 +192,18 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         team_name = str(status["team_name"] or f"Team {team_id}")
         await self.async_set_unique_id(str(team_id))
         self._abort_if_unique_id_configured()
-        return self.async_create_entry(
-            title=team_name,
-            data={
-                CONF_CONSUMER_KEY: self._consumer_key,
-                CONF_CONSUMER_SECRET: self._consumer_secret,
-                CONF_ACCESS_TOKEN: tokens["access_token"],
-                CONF_ACCESS_TOKEN_SECRET: tokens["access_token_secret"],
-                CONF_TEAM_ID: team_id,
-                CONF_TEAM_NAME: team_name,
-            },
-        )
+        entry_data: dict[str, Any] = {
+            CONF_ACCESS_TOKEN: tokens["access_token"],
+            CONF_ACCESS_TOKEN_SECRET: tokens["access_token_secret"],
+            CONF_TEAM_ID: team_id,
+            CONF_TEAM_NAME: team_name,
+        }
+        if self._proxy_url:
+            entry_data[CONF_PROXY_URL] = self._proxy_url
+        else:
+            entry_data[CONF_CONSUMER_KEY] = self._consumer_key
+            entry_data[CONF_CONSUMER_SECRET] = self._consumer_secret
+        return self.async_create_entry(title=team_name, data=entry_data)
 
     async def _async_handle_pin_input(
         self, user_input: dict[str, Any]
@@ -180,12 +216,12 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         pin_code = str(user_input.get(CONF_PIN_CODE, "") or "").strip()
         if not pin_code:
-            return None, "invalid_auth"
+            return None, ERROR_INVALID_AUTH
 
         try:
             tokens, status = await self._async_exchange_pin(pin_code)
         except Exception:
-            return None, "invalid_auth"
+            return None, ERROR_INVALID_AUTH
 
         return await self._async_create_team_entry(tokens, status), None
 
@@ -212,7 +248,7 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
         )
         return self.async_show_form(
-            step_id="pin",
+            step_id=STEP_PIN,
             data_schema=schema,
             description_placeholders={"auth_url": self._auth["url"]},
             errors=errors,
@@ -247,4 +283,4 @@ class HattrickOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(CONF_AUTO_EXPORT, default=current_auto_export): bool,
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id=STEP_INIT, data_schema=schema)

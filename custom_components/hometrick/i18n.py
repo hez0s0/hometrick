@@ -22,7 +22,6 @@ from .formatting import (
 )
 
 SUPPORTED_LANGS: tuple[str, ...] = ("en", "es", "nl", "de", "fr", "it", "pt", "ca", "gl", "eu")
-# shortcut: CHPP language IDs for ca/gl/eu unverified against live worldDetails XML (blocked by Cloudflare), verify via User.language.id
 LANG_TO_CHPP_ID: dict[str, int] = {
     "en": 2,  # English (UK)
     "de": 3,
@@ -30,7 +29,7 @@ LANG_TO_CHPP_ID: dict[str, int] = {
     "fr": 5,
     "es": 6,
     "nl": 10,
-    "pt": 12,
+    "pt": 11,
     "ca": 66,
     "gl": 74,
     "eu": 110,
@@ -45,9 +44,7 @@ CHPP_ID_TO_LANG: dict[int, str] = {
     51: "es",
     103: "es",
     10: "nl",
-    11: "nl",
-    12: "pt",
-    15: "pt",
+    11: "pt",
     50: "pt",
     66: "ca",
     74: "gl",

@@ -8,13 +8,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from .client import DEFAULT_TIMEZONE, HattrickClient
+from .client import DEFAULT_TIMEZONE, HattrickClient, default_proxy_url
 from .const import (
     CONF_ACCESS_TOKEN,
     CONF_ACCESS_TOKEN_SECRET,
     CONF_AUTO_EXPORT,
     CONF_CONSUMER_KEY,
     CONF_CONSUMER_SECRET,
+    CONF_PROXY_URL,
     CONF_TEAM_ID,
     DOMAIN,
     PLATFORMS,
@@ -45,13 +46,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     data = entry.data
     timezone_name = getattr(hass.config, "time_zone", None) or DEFAULT_TIMEZONE
+    proxy_url = str(data.get(CONF_PROXY_URL, "") or "").strip()
+    consumer_key = str(data.get(CONF_CONSUMER_KEY, "") or "").strip()
+    consumer_secret = str(data.get(CONF_CONSUMER_SECRET, "") or "").strip()
+    if not proxy_url and not (consumer_key and consumer_secret):
+        proxy_url = default_proxy_url()
+
     client = HattrickClient(
-        consumer_key=data[CONF_CONSUMER_KEY],
-        consumer_secret=data[CONF_CONSUMER_SECRET],
+        consumer_key=consumer_key,
+        consumer_secret=consumer_secret,
         access_token=data[CONF_ACCESS_TOKEN],
         access_token_secret=data[CONF_ACCESS_TOKEN_SECRET],
         team_id=data.get(CONF_TEAM_ID),
         timezone_name=timezone_name,
+        proxy_url=proxy_url,
     )
     options = getattr(entry, "options", None) or {}
     auto_export = bool(options.get(CONF_AUTO_EXPORT, data.get(CONF_AUTO_EXPORT, False)))

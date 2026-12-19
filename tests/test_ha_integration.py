@@ -487,6 +487,7 @@ def test_config_flow_oauth_pin_and_entry_creation(ha_modules, monkeypatch):
     flow.hass = _FakeHass()
 
     with (
+        patch.object(ha_modules.config_flow, "default_proxy_url", return_value=""),
         patch.object(
             ha_modules.config_flow,
             "get_auth_url",
@@ -562,8 +563,10 @@ def test_async_setup_entry_registers_export_service_and_unloads(ha_modules):
 
 
 def test_config_flow_manual_step_and_error_paths(ha_modules, monkeypatch):
+    monkeypatch.delenv("HOMETRICK_PROXY_URL", raising=False)
     monkeypatch.delenv("CHPP_CONSUMER_KEY", raising=False)
     monkeypatch.delenv("CHPP_CONSUMER_SECRET", raising=False)
+    monkeypatch.setattr(ha_modules.config_flow, "default_proxy_url", lambda: "")
 
     flow = ha_modules.config_flow.HattrickConfigFlow()
     flow.hass = _FakeHass()
@@ -705,3 +708,108 @@ def test_sensor_setup_entry_and_none_data_fallback(ha_modules):
     assert len(added) == 1
     assert added[0].native_value == "IDLE"
     assert all(v is None for v in added[0].extra_state_attributes.values())
+
+
+def test_config_flow_proxy_mode_skips_consumer_keys_and_omits_secrets(ha_modules, monkeypatch):
+    monkeypatch.setenv("HOMETRICK_PROXY_URL", "https://proxy.example.workers.dev/")
+    monkeypatch.delenv("CHPP_CONSUMER_KEY", raising=False)
+    monkeypatch.delenv("CHPP_CONSUMER_SECRET", raising=False)
+
+    hass = _FakeHass()
+    flow = ha_modules.config_flow.HattrickConfigFlow()
+    flow.hass = hass
+
+    fake_client = MagicMock()
+    fake_client.fetch_status.return_value = {"team_id": 555777, "team_name": "Proxy FC"}
+
+    with (
+        patch.object(
+            ha_modules.config_flow,
+            "get_auth_url",
+            return_value={
+                "url": "https://chpp.hattrick.org/oauth/authorize.aspx?oauth_token=rt&scope=",
+                "request_token": "rt",
+                "request_token_secret": "rts",
+            },
+        ) as mock_get_auth,
+        patch.object(
+            ha_modules.config_flow,
+            "exchange_pin",
+            return_value={"access_token": "at", "access_token_secret": "ats"},
+        ) as mock_exchange,
+        patch.object(
+            ha_modules.config_flow,
+            "HattrickClient",
+            return_value=fake_client,
+        ) as mock_client_cls,
+    ):
+        step1 = asyncio.run(flow.async_step_user())
+        assert step1["type"] == "form"
+        assert step1["step_id"] == "pin"
+        assert "oauth_token=rt" in step1["description_placeholders"]["auth_url"]
+
+        step2 = asyncio.run(flow.async_step_pin({"pin_code": "654321"}))
+
+    mock_get_auth.assert_called_once_with(proxy_url="https://proxy.example.workers.dev")
+    mock_exchange.assert_called_once_with(
+        request_token="rt",
+        request_token_secret="rts",
+        pin="654321",
+        proxy_url="https://proxy.example.workers.dev",
+    )
+    assert mock_client_cls.call_args.kwargs["proxy_url"] == "https://proxy.example.workers.dev"
+    assert step2["type"] == "create_entry"
+    assert step2["title"] == "Proxy FC"
+    assert step2["data"]["proxy_url"] == "https://proxy.example.workers.dev"
+    assert step2["data"]["access_token"] == "at"
+    assert step2["data"]["access_token_secret"] == "ats"
+    assert step2["data"]["team_id"] == 555777
+    assert "consumer_key" not in step2["data"]
+    assert "consumer_secret" not in step2["data"]
+
+
+def test_async_setup_entry_supports_proxy_and_legacy_four_credential_entries(ha_modules):
+    hass = _FakeHass()
+
+    proxy_entry = SimpleNamespace(
+        entry_id="proxy_entry",
+        data={
+            "proxy_url": "https://proxy.example.workers.dev",
+            "access_token": "at_proxy",
+            "access_token_secret": "ats_proxy",
+            "team_id": 111,
+            "team_name": "Proxy FC",
+        },
+        options={},
+    )
+    legacy_entry = SimpleNamespace(
+        entry_id="legacy_entry",
+        data={
+            "consumer_key": "ck_legacy",
+            "consumer_secret": "cs_legacy",
+            "access_token": "at_legacy",
+            "access_token_secret": "ats_legacy",
+            "team_id": 222,
+            "team_name": "Legacy FC",
+        },
+        options={},
+    )
+
+    fake_client = MagicMock()
+    fake_client.fetch_status.return_value = _status_payload(state="IDLE")
+
+    with patch.object(ha_modules.init, "HattrickClient", return_value=fake_client) as mock_cls:
+        assert asyncio.run(ha_modules.init.async_setup_entry(hass, proxy_entry)) is True
+        assert asyncio.run(ha_modules.init.async_setup_entry(hass, legacy_entry)) is True
+
+    proxy_kwargs = mock_cls.call_args_list[0].kwargs
+    assert proxy_kwargs["proxy_url"] == "https://proxy.example.workers.dev"
+    assert proxy_kwargs["consumer_key"] == ""
+    assert proxy_kwargs["consumer_secret"] == ""
+    assert proxy_kwargs["access_token"] == "at_proxy"
+
+    legacy_kwargs = mock_cls.call_args_list[1].kwargs
+    assert legacy_kwargs["proxy_url"] == ""
+    assert legacy_kwargs["consumer_key"] == "ck_legacy"
+    assert legacy_kwargs["consumer_secret"] == "cs_legacy"
+    assert legacy_kwargs["access_token"] == "at_legacy"

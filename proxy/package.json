@@ -1,0 +1,14 @@
+{
+  "name": "hometrick-proxy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy for HomeTrick CHPP requests",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

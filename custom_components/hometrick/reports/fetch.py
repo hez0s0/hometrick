@@ -8,6 +8,17 @@ from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from ..const import (
+    CHPP_ACTION_DETAILS,
+    CHPP_ACTION_VIEW,
+    CHPP_FILE_MATCH_ORDERS,
+    CHPP_MATCH_ORDERS_VERSION,
+    CHPP_MATCH_STATUS_FINISHED,
+    CHPP_SOURCE_SYSTEM_HATTRICK,
+    EVENT_TYPE_CARD,
+    EVENT_TYPE_GOAL,
+    EVENT_TYPE_INJURY,
+)
 from ..formatting import (
     MAX_SCOUTING_MATCH_AGE_DAYS,
     MAX_SCOUTING_MATCHES,
@@ -47,7 +58,7 @@ def _fetch_youth_data(chpp: Any, team: Any) -> tuple[Any, list[Any]]:
     youth_players_response = _safe_call(
         chpp.xml_youth_player_list,
         youth_team_id=youth_team_id,
-        action_type="details",
+        action_type=CHPP_ACTION_DETAILS,
     )
     return youth_team_response, list(getattr(youth_players_response, "list", None) or [])
 
@@ -84,12 +95,12 @@ def _fetch_match_orders(chpp: Any, match_id: int, team_id: int) -> Any:
         # pychpp raises ValueError when optional PlayerOrderExtraInteger is empty in XML.
         raw_xml = _safe_call(
             chpp.request,
-            file="matchorders",
-            version="3.1",
-            actionType="view",
+            file=CHPP_FILE_MATCH_ORDERS,
+            version=CHPP_MATCH_ORDERS_VERSION,
+            actionType=CHPP_ACTION_VIEW,
             matchID=match_id,
             teamID=team_id,
-            sourceSystem="Hattrick",
+            sourceSystem=CHPP_SOURCE_SYSTEM_HATTRICK,
         )
         return _parse_raw_match_orders(raw_xml)
     except Exception:
@@ -100,7 +111,7 @@ def _fetch_match_orders(chpp: Any, match_id: int, team_id: int) -> Any:
 def _is_hattrick_match(match: Any) -> bool:
     """Return True when a match belongs to the senior Hattrick system."""
     source_system = str(getattr(match, "source_system", "") or "").strip().lower()
-    return not source_system or source_system == "hattrick"
+    return not source_system or source_system == CHPP_SOURCE_SYSTEM_HATTRICK.lower()
 
 
 def _recent_finished_matches(
@@ -116,7 +127,8 @@ def _recent_finished_matches(
     for match in matches:
         if (
             _is_hattrick_match(match)
-            and str(getattr(match, "status", "") or "").strip().upper() == "FINISHED"
+            and str(getattr(match, "status", "") or "").strip().upper()
+            == CHPP_MATCH_STATUS_FINISHED
         ):
             match_datetime = _to_datetime(getattr(match, "date", None), local_timezone)
             if cutoff is not None and (match_datetime is None or match_datetime < cutoff):
@@ -267,7 +279,7 @@ def _extract_possession(match_data: Any, is_home: bool) -> dict[str, int | None]
 
 def _is_key_event(type_id: int) -> bool:
     """Return True for match events worth keeping in the post-match review."""
-    if classify_event_type(type_id) in ("GOAL", "CARD", "INJURY"):
+    if classify_event_type(type_id) in (EVENT_TYPE_GOAL, EVENT_TYPE_CARD, EVENT_TYPE_INJURY):
         return True
     # CHPP EventTypeIDs: 350-379 are substitutions/tactical order triggers; 301-315 are weather/special events.
     if 350 <= type_id <= 379 or 301 <= type_id <= 315:

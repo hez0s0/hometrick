@@ -13,6 +13,7 @@ import pytest
 from cli import auth_cli, export_md
 from custom_components.hometrick.client import (
     HattrickClient,
+    ProxyCHPP,
     classify_event_type,
     exchange_pin,
     format_sector_rating,
@@ -1198,9 +1199,16 @@ def test_auth_client_and_cli_error_paths(monkeypatch):
     ):
         monkeypatch.delenv(var, raising=False)
 
-    with patch("cli.auth_cli.load_dotenv"):
+    monkeypatch.delenv("HOMETRICK_PROXY_URL", raising=False)
+    with (
+        patch("cli.auth_cli.load_dotenv"),
+        patch("cli.auth_cli.default_proxy_url", return_value=""),
+    ):
         assert auth_cli.main() == 1
-    with patch("cli.export_md.load_dotenv"):
+    with (
+        patch("cli.export_md.load_dotenv"),
+        patch("cli.export_md.default_proxy_url", return_value=""),
+    ):
         assert export_md.main([]) == 1
 
     # 4. Empty PIN in auth_cli returns 1
@@ -1805,3 +1813,138 @@ def test_export_markdown_caches_finished_match_details_and_lineups(tmp_path):
     client.export_markdown(output_dir=tmp_path)
     assert chpp.xml_match_details.call_count == first_details_calls
     assert chpp.xml_match_lineup.call_count == first_lineup_calls
+
+
+def test_proxy_oauth_helpers_call_worker_endpoints():
+    proxy_url = "https://hometrick-proxy.example.workers.dev/"
+    fake_request_response = MagicMock()
+    fake_request_response.json.return_value = {
+        "url": "https://chpp.hattrick.org/oauth/authorize.aspx?oauth_token=req1&scope=",
+        "request_token": "req1",
+        "request_token_secret": "reqsec1",
+    }
+    fake_access_response = MagicMock()
+    fake_access_response.json.return_value = {
+        "access_token": "acc1",
+        "access_token_secret": "accsec1",
+    }
+
+    with patch(
+        "custom_components.hometrick.auth.requests.post",
+        side_effect=[fake_request_response, fake_access_response],
+    ) as mock_post:
+        auth = get_auth_url(proxy_url=proxy_url)
+        tokens = exchange_pin(
+            request_token=auth["request_token"],
+            request_token_secret=auth["request_token_secret"],
+            pin=" 123456 ",
+            proxy_url=proxy_url,
+        )
+
+    assert auth["request_token"] == "req1"
+    assert auth["request_token_secret"] == "reqsec1"
+    assert "oauth_token=req1" in auth["url"]
+    assert tokens["access_token"] == "acc1"
+    assert tokens["access_token_secret"] == "accsec1"
+    assert mock_post.call_count == 2
+    assert mock_post.call_args_list[0].args[0] == (
+        "https://hometrick-proxy.example.workers.dev/oauth/request_token"
+    )
+    assert mock_post.call_args_list[1].args[0] == (
+        "https://hometrick-proxy.example.workers.dev/oauth/access_token"
+    )
+    assert mock_post.call_args_list[1].kwargs["json"] == {
+        "request_token": "req1",
+        "request_token_secret": "reqsec1",
+        "pin": "123456",
+    }
+
+
+def test_proxy_chpp_routes_requests_and_headers():
+    with pytest.raises(ValueError, match="Proxy mode requires"):
+        HattrickClient(proxy_url="https://proxy.example.workers.dev")
+
+    client = HattrickClient(
+        access_token="user_tok",
+        access_token_secret="user_sec",
+        proxy_url="https://proxy.example.workers.dev/",
+    )
+    assert isinstance(client.chpp, ProxyCHPP)
+    assert client.chpp.base_url == "https://proxy.example.workers.dev/chpp"
+
+    client.chpp.open_session()
+    assert client.chpp.session is not None
+    assert client.chpp.session.headers["X-CHPP-Token"] == "user_tok"
+    assert client.chpp.session.headers["X-CHPP-Token-Secret"] == "user_sec"
+
+    fake_response = SimpleNamespace(
+        status_code=200,
+        text="<HattrickData><FileName>teamdetails.xml</FileName><TeamID>123</TeamID></HattrickData>",
+        url="https://proxy.example.workers.dev/chpp?file=teamdetails&version=3.6",
+        encoding="UTF-8",
+    )
+    with patch.object(client.chpp.session, "get", return_value=fake_response) as mock_get:
+        xml_root = client.chpp.request(file="teamdetails", version="3.6")
+
+    mock_get.assert_called_once_with(
+        "https://proxy.example.workers.dev/chpp",
+        params={"file": "teamdetails", "version": "3.6"},
+    )
+    assert xml_root.findtext("TeamID") == "123"
+
+
+def test_cli_entrypoints_proxy_mode(monkeypatch, tmp_path):
+    monkeypatch.delenv("CHPP_CONSUMER_KEY", raising=False)
+    monkeypatch.delenv("CHPP_CONSUMER_SECRET", raising=False)
+    monkeypatch.setenv("HOMETRICK_PROXY_URL", "https://proxy.example.workers.dev")
+    monkeypatch.setenv("CHPP_ACCESS_TOKEN", "acc_tok")
+    monkeypatch.setenv("CHPP_ACCESS_TOKEN_SECRET", "acc_sec")
+
+    with (
+        patch("cli.auth_cli.load_dotenv"),
+        patch(
+            "cli.auth_cli.get_auth_url",
+            return_value={
+                "url": "https://chpp.hattrick.org/oauth/authorize.aspx?oauth_token=r1&scope=",
+                "request_token": "r1",
+                "request_token_secret": "s1",
+            },
+        ) as mock_get_auth,
+        patch(
+            "cli.auth_cli.exchange_pin",
+            return_value={"access_token": "a1", "access_token_secret": "as1"},
+        ) as mock_exchange,
+        patch("builtins.input", return_value="999999"),
+    ):
+        assert auth_cli.main() == 0
+
+    mock_get_auth.assert_called_once_with(
+        consumer_key="",
+        consumer_secret="",
+        proxy_url="https://proxy.example.workers.dev",
+    )
+    mock_exchange.assert_called_once_with(
+        consumer_key="",
+        consumer_secret="",
+        request_token="r1",
+        request_token_secret="s1",
+        pin="999999",
+        proxy_url="https://proxy.example.workers.dev",
+    )
+
+    fake_client = MagicMock()
+    fake_client.export_markdown.return_value = {
+        "squad": tmp_path / "01_squad_and_training.md",
+        "scouting": tmp_path / "02_next_match_scouting.md",
+    }
+    with (
+        patch("cli.export_md.load_dotenv"),
+        patch("cli.export_md.HattrickClient", return_value=fake_client) as mock_client_cls,
+    ):
+        assert export_md.main(["--out", str(tmp_path)]) == 0
+
+    assert mock_client_cls.call_args.kwargs["proxy_url"] == "https://proxy.example.workers.dev"
+    assert mock_client_cls.call_args.kwargs["consumer_key"] == ""
+    assert mock_client_cls.call_args.kwargs["consumer_secret"] == ""
+    assert mock_client_cls.call_args.kwargs["access_token"] == "acc_tok"
+    assert mock_client_cls.call_args.kwargs["access_token_secret"] == "acc_sec"

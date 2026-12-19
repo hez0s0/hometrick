@@ -27,7 +27,7 @@ hometrick/
 ├── hacs.json                        # HACS custom integration manifest
 ├── .env.example                     # Template for CHPP_CONSUMER_KEY, CHPP_CONSUMER_SECRET, ACCESS_TOKEN, ACCESS_SECRET, TEAM_ID
 ├── custom_components/
-│   └── hattrick/
+│   └── hometrick/
 │       ├── __init__.py              # HA-free top-level or guarded HA imports so CLI can import client.py cleanly
 │       ├── auth.py                  # CHPP OAuth 1.0a PIN-flow helpers (`get_auth_url`, `exchange_pin`)
 │       ├── formatting.py            # Lookup tables, constants, and pure formatting/date helpers

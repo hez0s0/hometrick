@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>live.xml</FileName>
+  <Version>2.1</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-15 14:42:00</FetchedDate>
+  <MatchList>
+    <Match Index="0">
+      <SourceSystem>hattrick</SourceSystem>
+      <MatchID>710099</MatchID>
+      <MatchType>1</MatchType>
+      <MatchDate>2026-11-15 14:30:00</MatchDate>
+      <MatchStatus>ONGOING</MatchStatus>
+      <HomeTeam>
+        <HomeTeamID>654321</HomeTeamID>
+        <HomeTeamName>SV De Gegenpressers</HomeTeamName>
+        <HomeTeamShortName>Gegenpressers</HomeTeamShortName>
+      </HomeTeam>
+      <AwayTeam>
+        <AwayTeamID>324567</AwayTeamID>
+        <AwayTeamName>FC Example</AwayTeamName>
+        <AwayTeamShortName>Example</AwayTeamShortName>
+      </AwayTeam>
+      <StartingLineup>
+        <Player>
+          <PlayerID>900101</PlayerID>
+          <RoleID>100</RoleID>
+          <PlayerName>Jeroen van Dijk</PlayerName>
+          <Behaviour>0</Behaviour>
+        </Player>
+        <Player>
+          <PlayerID>900103</PlayerID>
+          <RoleID>107</RoleID>
+          <PlayerName>Mateo Silva</PlayerName>
+          <Behaviour>0</Behaviour>
+        </Player>
+      </StartingLineup>
+      <EventList Index="1">
+        <Event Index="1">
+          <Minute>1</Minute>
+          <MatchPart>1</MatchPart>
+          <EventKey>20_1</EventKey>
+          <EventText>Sunny weather greeted the 18,500 spectators at Gegenpress Arena.</EventText>
+          <SubjectTeamID>0</SubjectTeamID>
+          <SubjectPlayerID>0</SubjectPlayerID>
+          <ObjectPlayerID>0</ObjectPlayerID>
+        </Event>
+      </EventList>
+      <HomeGoals>0</HomeGoals>
+      <AwayGoals>0</AwayGoals>
+      <LastShownEventIndex>1</LastShownEventIndex>
+      <NextEventMinute>18</NextEventMinute>
+      <NextEventMatchPart>1</NextEventMatchPart>
+    </Match>
+  </MatchList>
+</HattrickData>
+

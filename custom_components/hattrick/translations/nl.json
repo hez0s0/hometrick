@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hattrick verbinden (CHPP OAuth)",
+        "description": "Voer je CHPP Consumer Key en Secret (van chpp.hattrick.org) in om een autorisatielink aan te vragen.",
+        "data": {
+          "consumer_key": "CHPP Consumer Key",
+          "consumer_secret": "CHPP Consumer Secret",
+          "team_id": "Team-ID (optioneel, 0 voor hoofdclub)"
+        }
+      },
+      "pin": {
+        "title": "Hattrick-toegang autoriseren",
+        "description": "Open de onderstaande link, keur alleen-lezen toegang op Hattrick goed en plak de verificatie-PIN-code:\n\n{auth_url}",
+        "data": {
+          "pin_code": "Verificatie-PIN-code",
+          "consumer_key": "Aangepaste CHPP Consumer Key (optioneel)",
+          "consumer_secret": "Aangepaste CHPP Consumer Secret (optioneel)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbinding met de Hattrick CHPP API mislukt.",
+      "invalid_auth": "Ongeldige PIN-code of OAuth-inloggegevens.",
+      "missing_consumer_credentials": "CHPP Consumer Key en Secret zijn vereist.",
+      "unknown": "Onverwachte fout tijdens authenticatie bij Hattrick."
+    },
+    "abort": {
+      "already_configured": "Dit Hattrick-team is al geconfigureerd."
+    }
+  }
+}

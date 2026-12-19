@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>matchorders.xml</FileName>
+  <Version>3.1</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-13 19:00:00</FetchedDate>
+  <MatchID>710099</MatchID>
+  <IsYouth>False</IsYouth>
+  <sourceSystem>hattrick</sourceSystem>
+  <MatchData Available="True">
+    <HomeTeam>
+      <HomeTeamID>654321</HomeTeamID>
+      <HomeTeamName>SV De Gegenpressers</HomeTeamName>
+    </HomeTeam>
+    <AwayTeam>
+      <AwayTeamID>324567</AwayTeamID>
+      <AwayTeamName>FC Example</AwayTeamName>
+    </AwayTeam>
+    <Arena>
+      <ArenaID>654321</ArenaID>
+      <ArenaName>Gegenpress Arena</ArenaName>
+    </Arena>
+    <MatchDate>2026-11-15 14:30:00</MatchDate>
+    <MatchType>1</MatchType>
+    <Attitude>0</Attitude>
+    <TacticType>0</TacticType>
+    <CoachModifier Available="True">0</CoachModifier>
+    <Lineup>
+      <Positions>
+        <Player>
+          <PlayerID>900101</PlayerID>
+          <RoleID>100</RoleID>
+          <FirstName>Jeroen</FirstName>
+          <NickName>The Wall</NickName>
+          <LastName>van Dijk</LastName>
+          <Behaviour>0</Behaviour>
+        </Player>
+        <Player>
+          <PlayerID>900102</PlayerID>
+          <RoleID>102</RoleID>
+          <FirstName>Sander</FirstName>
+          <NickName></NickName>
+          <LastName>de Boer</LastName>
+          <Behaviour>0</Behaviour>
+        </Player>
+        <Player>
+          <PlayerID>900103</PlayerID>
+          <RoleID>107</RoleID>
+          <FirstName>Mateo</FirstName>
+          <NickName>El Mago</NickName>
+          <LastName>Silva</LastName>
+          <Behaviour>0</Behaviour>
+        </Player>
+      </Positions>
+      <Bench />
+      <Kickers />
+      <SetPieces>
+        <PlayerID>900101</PlayerID>
+        <FirstName>Jeroen</FirstName>
+        <NickName>The Wall</NickName>
+        <LastName>van Dijk</LastName>
+      </SetPieces>
+      <Captain>
+        <PlayerID>900102</PlayerID>
+        <FirstName>Sander</FirstName>
+        <NickName></NickName>
+        <LastName>de Boer</LastName>
+      </Captain>
+    </Lineup>
+    <PlayerOrders />
+  </MatchData>
+</HattrickData>
+

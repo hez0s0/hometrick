@@ -1,0 +1,70 @@
+# ⚽ Hattrick Personal Analytics & HACS Integration (Python) — Agent Guide
+
+This repository contains a pure **Python 3.12+** **HACS Custom Integration** and standalone **CLI Markdown Exporter** connecting to the **Hattrick CHPP API** (OAuth 1.0a via `pychpp`) to:
+1. **Generate AI-Ready Markdown Dossiers** (squad skills, training progression, economy, and opponent tactical scouting) for LLM analysis.
+2. **Run Natively Inside Home Assistant** via `custom_components/hattrick/` (`DataUpdateCoordinator` exposing `sensor.hattrick_status` with dynamic 15m idle / 60s live match polling — zero extra containers).
+
+---
+
+## 🗺️ Target Deployment & Home Assistant Environment Spec
+
+| Component | Target Specification | Integration Impact |
+| :--- | :--- | :--- |
+| **Runtime** | Home Assistant (Python 3.12+) | Pure Python HACS integration; no cross-compilation or extra container |
+| **Timezone** | Home Assistant local timezone (`zoneinfo`, e.g., `Europe/Amsterdam`) | All match kickoffs & timers normalised to local time |
+| **HA Deployment Path** | `<ha-config>/custom_components/hattrick/` | Installed via HACS or copied manually, then restart Home Assistant |
+| **Secrets Policy** | Stored securely outside git | HA stores OAuth tokens in `.storage/core.config_entries`; PC CLI loads `.env` |
+| **Dashboard UI** | Lovelace dashboard (`examples/dashboards/hattrick_dashboard.yaml`) | Consumes `sensor.hattrick_status` attributes directly |
+
+---
+
+## 🏛️ Python Project Layout & Architecture
+
+```text
+ht-ha-bridge/
+├── AGENTS.md                        # Architecture & cross-repo context
+├── pyproject.toml                   # Python 3.12+ metadata, dependencies (`pychpp`, `python-dotenv`), pytest config
+├── hacs.json                        # HACS custom integration manifest
+├── .env.example                     # Template for CHPP_CONSUMER_KEY, CHPP_CONSUMER_SECRET, ACCESS_TOKEN, ACCESS_SECRET, TEAM_ID
+├── custom_components/
+│   └── hattrick/
+│       ├── __init__.py              # HA-free top-level or guarded HA imports so CLI can import client.py cleanly
+│       ├── auth.py                  # CHPP OAuth 1.0a PIN-flow helpers (`get_auth_url`, `exchange_pin`)
+│       ├── formatting.py            # Lookup tables, constants, and pure formatting/date helpers
+│       ├── client.py                # Shared `HattrickClient`, `sensor.hattrick_status` state builder & re-exports
+│       └── reports/                 # Dossier CHPP fetching (`fetch.py`) and Markdown renderers (`squad.py`, `scouting.py`, `series.py`)
+├── cli/
+│   ├── auth_cli.py                  # Interactive OAuth 1.0a PIN exchange for local `.env`
+│   └── export_md.py                 # Standalone Markdown dossier exporter
+├── exports/                         # Generated Markdown files for LLM analysis (gitignored)
+├── tests/                           # pytest unit tests with mocked `pychpp` models
+├── testdata/                        # Reference CHPP XML fixtures
+└── docs/
+    └── setup-and-oauth.md           # CHPP OAuth & CLI setup guide
+```
+
+---
+
+## 📐 Core Engineering Rules
+
+1. **CHPP Rate-Limit & Polling Discipline:**
+   * Keep CHPP strictly read-only (no write OAuth scopes).
+   * Never poll Hattrick's `live` endpoint (`xml_live`) when no match is active or imminent (`kickoff - 5m`).
+   * Home Assistant `DataUpdateCoordinator` polls every **15 minutes** when idle/scheduled and switches to **60 seconds** only while a match is live.
+2. **CLI / Home Assistant Decoupling:**
+   * `custom_components/hattrick/client.py`, `auth.py`, `formatting.py`, and `reports/` must never import `homeassistant`, so `cli/auth_cli.py`, `cli/export_md.py`, and `pytest` run on any PC without Home Assistant installed.
+3. **Zero-Knowledge Credentials (CRITICAL):**
+   * **NEVER** read `.env` or any other file that might contain secrets (tokens, keys, `.storage/*`).
+   * **NEVER** ask the user for licence keys, consumer keys/secrets, OAuth tokens, or similar credentials.
+   * Never hardcode CHPP keys or tokens. Load from `.env` in CLI scripts and from Home Assistant config entries in the integration.
+4. **LLM-Friendly Markdown Exports:**
+   * Exported Markdown files in `exports/` must include YAML frontmatter (`generated_at`, `team_id`, `season`, `week`) and clean Markdown tables.
+5. **British English Spelling:**
+   * All documentation, code, comments, docstrings, and configuration must use British English spelling (e.g., `normalised`, `localisation`, `authorisation`, `defence`), except where keeping American spelling is required to avoid breaking Hattrick/CHPP, Home Assistant, or other third-party APIs, schemas, or URLs.
+6. **Verification Gate:**
+   * Run `pytest -v` before finishing any Python code change.
+   * Always verify every Python function has cyclomatic complexity `< 15` and `< 13` arguments.
+   * Write separate `assert` statements in tests rather than composite `and` assertions.
+7. **Readable Naming:**
+   * Prefer clear, descriptive, full-word identifiers over cryptic or single-letter abbreviations (e.g., `fixture`, `home_team`, `away_team`, `home_goals`, `away_goals`, `match_datetime`, `player`, `translator` instead of `fx`, `ht`, `at`, `hg`, `ag`, `dt`, `p`, `tr`).
+   * Keep standard domain acronyms (`id`, `url`, `tsi`, `chpp`, `html`, `eur`), standard i18n `Translator.t(...)`, and third-party API/schema names intact.

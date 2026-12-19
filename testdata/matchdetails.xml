@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>matchdetails.xml</FileName>
+  <Version>3.1</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-13 19:00:00</FetchedDate>
+  <UserSupporterTier>platinum</UserSupporterTier>
+  <SourceSystem>hattrick</SourceSystem>
+  <Match>
+    <MatchID>710001</MatchID>
+    <MatchType>1</MatchType>
+    <MatchContextId>45678</MatchContextId>
+    <MatchRuleId>0</MatchRuleId>
+    <CupLevel>0</CupLevel>
+    <CupLevelIndex>0</CupLevelIndex>
+    <MatchDate>2026-11-08 14:30:00</MatchDate>
+    <FinishedDate>2026-11-08 16:15:00</FinishedDate>
+    <AddedMinutes>3</AddedMinutes>
+    <HomeTeam>
+      <HomeTeamID>324567</HomeTeamID>
+      <HomeTeamName>FC Example</HomeTeamName>
+      <DressURI></DressURI>
+      <Formation>3-5-2</Formation>
+      <HomeGoals>3</HomeGoals>
+      <TacticType>0</TacticType>
+      <TacticSkill>0</TacticSkill>
+      <RatingMidfield>31</RatingMidfield>
+      <RatingRightDef>28</RatingRightDef>
+      <RatingMidDef>32</RatingMidDef>
+      <RatingLeftDef>27</RatingLeftDef>
+      <RatingRightAtt>29</RatingRightAtt>
+      <RatingMidAtt>33</RatingMidAtt>
+      <RatingLeftAtt>26</RatingLeftAtt>
+      <RatingIndirectSetPiecesDef>25</RatingIndirectSetPiecesDef>
+      <RatingIndirectSetPiecesAtt>27</RatingIndirectSetPiecesAtt>
+      <TeamAttitude>0</TeamAttitude>
+      <NrOfChancesLeft>2</NrOfChancesLeft>
+      <NrOfChancesCenter>4</NrOfChancesCenter>
+      <NrOfChancesRight>1</NrOfChancesRight>
+      <NrOfChancesSpecialEvents>1</NrOfChancesSpecialEvents>
+      <NrOfChancesOther>0</NrOfChancesOther>
+    </HomeTeam>
+    <AwayTeam>
+      <AwayTeamID>654321</AwayTeamID>
+      <AwayTeamName>SV De Gegenpressers</AwayTeamName>
+      <DressURI></DressURI>
+      <Formation>4-5-1</Formation>
+      <AwayGoals>1</AwayGoals>
+      <TacticType>2</TacticType>
+      <TacticSkill>12</TacticSkill>
+      <RatingMidfield>26</RatingMidfield>
+      <RatingRightDef>34</RatingRightDef>
+      <RatingMidDef>36</RatingMidDef>
+      <RatingLeftDef>33</RatingLeftDef>
+      <RatingRightAtt>25</RatingRightAtt>
+      <RatingMidAtt>24</RatingMidAtt>
+      <RatingLeftAtt>28</RatingLeftAtt>
+      <RatingIndirectSetPiecesDef>26</RatingIndirectSetPiecesDef>
+      <RatingIndirectSetPiecesAtt>28</RatingIndirectSetPiecesAtt>
+      <NrOfChancesLeft>1</NrOfChancesLeft>
+      <NrOfChancesCenter>1</NrOfChancesCenter>
+      <NrOfChancesRight>2</NrOfChancesRight>
+      <NrOfChancesSpecialEvents>0</NrOfChancesSpecialEvents>
+      <NrOfChancesOther>0</NrOfChancesOther>
+    </AwayTeam>
+    <Arena>
+      <ArenaID>324567</ArenaID>
+      <ArenaName>De Kuip van Porra</ArenaName>
+      <WeatherID>2</WeatherID>
+      <SoldTotal>24500</SoldTotal>
+      <SoldTerraces>15000</SoldTerraces>
+      <SoldBasic>6000</SoldBasic>
+      <SoldRoof>3000</SoldRoof>
+      <SoldVIP>500</SoldVIP>
+    </Arena>
+    <PossessionFirstHalfHome>56</PossessionFirstHalfHome>
+    <PossessionFirstHalfAway>44</PossessionFirstHalfAway>
+    <PossessionSecondHalfHome>58</PossessionSecondHalfHome>
+    <PossessionSecondHalfAway>42</PossessionSecondHalfAway>
+  </Match>
+</HattrickData>
+

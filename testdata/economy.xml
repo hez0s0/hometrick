@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>economy.xml</FileName>
+  <Version>1.4</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-13 19:00:00</FetchedDate>
+  <Team>
+    <TeamID>324567</TeamID>
+    <TeamName>FC Example</TeamName>
+    <Cash>2500000</Cash>
+    <ExpectedCash>2620000</ExpectedCash>
+    <SponsorsPopularity Available="True">7</SponsorsPopularity>
+    <SupportersPopularity Available="True">8</SupportersPopularity>
+    <FanClubSize>1850</FanClubSize>
+    <IncomeSpectators>240000</IncomeSpectators>
+    <IncomeSponsors>115000</IncomeSponsors>
+    <IncomeSponsorBonuses>15000</IncomeSponsorBonuses>
+    <IncomeFinancial>0</IncomeFinancial>
+    <IncomeSoldPlayers>0</IncomeSoldPlayers>
+    <IncomeSoldPlayersCommission>0</IncomeSoldPlayersCommission>
+    <IncomeTemporary>0</IncomeTemporary>
+    <IncomeSum>370000</IncomeSum>
+    <CostsArena>35000</CostsArena>
+    <CostsPlayer>168500</CostsPlayer>
+    <CostsFinancial>0</CostsFinancial>
+    <CostsBoughtPlayers>0</CostsBoughtPlayers>
+    <CostsArenaBuilding>0</CostsArenaBuilding>
+    <CostsTemporary>0</CostsTemporary>
+    <CostsStaff>26500</CostsStaff>
+    <CostsYouth>20000</CostsYouth>
+    <CostsSum>250000</CostsSum>
+    <ExpectedWeeksTotal>120000</ExpectedWeeksTotal>
+    <LastIncomeSum>130000</LastIncomeSum>
+    <LastCostsSum>250000</LastCostsSum>
+    <LastWeeksTotal>-120000</LastWeeksTotal>
+  </Team>
+</HattrickData>
+

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>live.xml</FileName>
+  <Version>2.1</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-15 16:20:00</FetchedDate>
+  <MatchList>
+    <Match Index="0">
+      <SourceSystem>hattrick</SourceSystem>
+      <MatchID>710099</MatchID>
+      <MatchType>1</MatchType>
+      <MatchDate>2026-11-15 14:30:00</MatchDate>
+      <MatchStatus>FINISHED</MatchStatus>
+      <HomeTeam>
+        <HomeTeamID>654321</HomeTeamID>
+        <HomeTeamName>SV De Gegenpressers</HomeTeamName>
+        <HomeTeamShortName>Gegenpressers</HomeTeamShortName>
+      </HomeTeam>
+      <AwayTeam>
+        <AwayTeamID>324567</AwayTeamID>
+        <AwayTeamName>FC Example</AwayTeamName>
+        <AwayTeamShortName>Example</AwayTeamShortName>
+      </AwayTeam>
+      <EventList Index="4">
+        <Event Index="4">
+          <Minute>90</Minute>
+          <MatchPart>2</MatchPart>
+          <EventKey>599_1</EventKey>
+          <EventText>The match ended 1 - 2.</EventText>
+          <SubjectTeamID>0</SubjectTeamID>
+          <SubjectPlayerID>0</SubjectPlayerID>
+          <ObjectPlayerID>0</ObjectPlayerID>
+        </Event>
+      </EventList>
+      <HomeGoals>1</HomeGoals>
+      <AwayGoals>2</AwayGoals>
+      <LastShownEventIndex>4</LastShownEventIndex>
+    </Match>
+  </MatchList>
+</HattrickData>
+

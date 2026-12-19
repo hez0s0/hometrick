@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>training.xml</FileName>
+  <Version>2.2</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-13 19:00:00</FetchedDate>
+  <UserSupporterTier>platinum</UserSupporterTier>
+  <Team>
+    <TeamID>324567</TeamID>
+    <TeamName>FC Example</TeamName>
+    <TrainingLevel>100</TrainingLevel>
+    <NewTrainingLevel Available="False" />
+    <TrainingType>8</TrainingType>
+    <StaminaTrainingPart>15</StaminaTrainingPart>
+    <LastTrainingTrainingType>8</LastTrainingTrainingType>
+    <LastTrainingTrainingLevel>100</LastTrainingTrainingLevel>
+    <LastTrainingStaminaTrainingPart>15</LastTrainingStaminaTrainingPart>
+    <Trainer>
+      <TrainerID>888001</TrainerID>
+      <TrainerName>Henk ten Cate</TrainerName>
+      <ArrivalDate>2025-01-15 10:00:00</ArrivalDate>
+    </Trainer>
+    <Morale Available="True">7</Morale>
+    <SelfConfidence Available="True">6</SelfConfidence>
+    <Experience442>8</Experience442>
+    <Experience433>5</Experience433>
+    <Experience451>9</Experience451>
+    <Experience352>10</Experience352>
+    <Experience532>6</Experience532>
+    <Experience343>8</Experience343>
+    <Experience541>4</Experience541>
+    <Experience523>3</Experience523>
+    <Experience550>2</Experience550>
+    <Experience253>7</Experience253>
+  </Team>
+</HattrickData>
+

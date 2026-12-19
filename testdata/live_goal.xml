@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>live.xml</FileName>
+  <Version>2.1</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-15 15:34:00</FetchedDate>
+  <MatchList>
+    <Match Index="0">
+      <SourceSystem>hattrick</SourceSystem>
+      <MatchID>710099</MatchID>
+      <MatchType>1</MatchType>
+      <MatchDate>2026-11-15 14:30:00</MatchDate>
+      <MatchStatus>ONGOING</MatchStatus>
+      <HomeTeam>
+        <HomeTeamID>654321</HomeTeamID>
+        <HomeTeamName>SV De Gegenpressers</HomeTeamName>
+        <HomeTeamShortName>Gegenpressers</HomeTeamShortName>
+      </HomeTeam>
+      <AwayTeam>
+        <AwayTeamID>324567</AwayTeamID>
+        <AwayTeamName>FC Example</AwayTeamName>
+        <AwayTeamShortName>Example</AwayTeamShortName>
+      </AwayTeam>
+      <StartingLineup>
+        <Player>
+          <PlayerID>900103</PlayerID>
+          <RoleID>107</RoleID>
+          <PlayerName>Mateo Silva</PlayerName>
+          <Behaviour>0</Behaviour>
+        </Player>
+      </StartingLineup>
+      <EventList Index="3">
+        <Event Index="2">
+          <Minute>38</Minute>
+          <MatchPart>1</MatchPart>
+          <EventKey>510_1</EventKey>
+          <EventText>Klaus Jansen received a yellow card after a late tackle.</EventText>
+          <SubjectTeamID>654321</SubjectTeamID>
+          <SubjectPlayerID>800201</SubjectPlayerID>
+          <SubjectPlayerName>Klaus Jansen</SubjectPlayerName>
+          <ObjectPlayerID>0</ObjectPlayerID>
+        </Event>
+        <Event Index="3">
+          <Minute>64</Minute>
+          <MatchPart>2</MatchPart>
+          <EventKey>101_1</EventKey>
+          <EventText>Mateo Silva broke through the middle and slotted home!</EventText>
+          <SubjectTeamID>324567</SubjectTeamID>
+          <SubjectPlayerID>900103</SubjectPlayerID>
+          <SubjectPlayerName>Mateo Silva</SubjectPlayerName>
+          <ObjectPlayerID>800299</ObjectPlayerID>
+        </Event>
+      </EventList>
+      <HomeGoals>1</HomeGoals>
+      <AwayGoals>2</AwayGoals>
+      <LastShownEventIndex>3</LastShownEventIndex>
+      <NextEventMinute>79</NextEventMinute>
+      <NextEventMatchPart>2</NextEventMatchPart>
+    </Match>
+  </MatchList>
+</HattrickData>
+

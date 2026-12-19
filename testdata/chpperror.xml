@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>chpperror.xml</FileName>
+  <Version>1.2</Version>
+  <UserID>0</UserID>
+  <FetchedDate>2026-11-13 18:46:00</FetchedDate>
+  <Error>Unknown or expired access_token</Error>
+  <ErrorCode>70</ErrorCode>
+  <ErrorGUID>9f8e7d6c-5b4a-3210-fedc-ba9876543210</ErrorGUID>
+  <Server>chpp-app-01</Server>
+  <Request>/chppxml.ashx?file=teamdetails&amp;version=3.6</Request>
+</HattrickData>
+

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>teamdetails.xml</FileName>
+  <Version>3.6</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-13 18:45:00</FetchedDate>
+  <User>
+    <UserID>1234567</UserID>
+    <Loginname>example_user</Loginname>
+    <Name>Example Manager</Name>
+  </User>
+  <Teams>
+    <Team>
+      <TeamID>324567</TeamID>
+      <TeamName>FC Example</TeamName>
+      <ShortTeamName>Example</ShortTeamName>
+      <IsPrimaryClub>True</IsPrimaryClub>
+      <Arena>
+        <ArenaID>324567</ArenaID>
+        <ArenaName>De Kuip van Porra</ArenaName>
+      </Arena>
+      <League>
+        <LeagueID>14</LeagueID>
+        <LeagueName>Nederland</LeagueName>
+      </League>
+      <LeagueLevelUnit>
+        <LeagueLevelUnitID>45678</LeagueLevelUnitID>
+        <LeagueLevelUnitName>IV.42</LeagueLevelUnitName>
+        <LeagueLevel>4</LeagueLevel>
+      </LeagueLevelUnit>
+      <Cash>2500000</Cash>
+    </Team>
+  </Teams>
+</HattrickData>
+

@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ligar Hattrick (CHPP OAuth)",
+        "description": "Introduza a sua CHPP Consumer Key e Secret (de chpp.hattrick.org) para pedir uma ligação de autorização.",
+        "data": {
+          "consumer_key": "CHPP Consumer Key",
+          "consumer_secret": "CHPP Consumer Secret",
+          "team_id": "ID da Equipa (opcional, 0 para clube principal)"
+        }
+      },
+      "pin": {
+        "title": "Autorizar acesso ao Hattrick",
+        "description": "Abra a ligação abaixo, aprove o acesso só de leitura no Hattrick e cole o código PIN de verificação:\n\n{auth_url}",
+        "data": {
+          "pin_code": "Código PIN de verificação",
+          "consumer_key": "CHPP Consumer Key personalizada (opcional)",
+          "consumer_secret": "CHPP Consumer Secret personalizado (opcional)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Falha ao ligar à API CHPP do Hattrick.",
+      "invalid_auth": "Código PIN ou credenciais OAuth inválidos.",
+      "missing_consumer_credentials": "CHPP Consumer Key e Secret são obrigatórios.",
+      "unknown": "Erro inesperado ao autenticar com o Hattrick."
+    },
+    "abort": {
+      "already_configured": "Esta equipa do Hattrick já está configurada."
+    }
+  }
+}

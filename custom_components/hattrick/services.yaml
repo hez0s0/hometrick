@@ -1,0 +1,32 @@
+export_markdown:
+  name: Export Markdown Dossiers
+  description: Generate Hattrick squad/training and next-match scouting Markdown files.
+  fields:
+    output_dir:
+      name: Output Directory
+      description: Optional target directory (defaults to /config/exports/hattrick).
+      example: "/config/exports/hattrick"
+      selector:
+        text:
+    team_id:
+      name: Team ID
+      description: Optional team ID to export (defaults to all configured Hattrick entries).
+      selector:
+        number:
+          mode: box
+    language:
+      name: Language
+      description: Optional report language override (defaults to Hattrick user language).
+      selector:
+        select:
+          options:
+            - en
+            - es
+            - nl
+            - de
+            - fr
+            - it
+            - pt
+            - ca
+            - gl
+            - eu

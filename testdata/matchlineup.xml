@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>matchlineup.xml</FileName>
+  <Version>2.1</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-13 19:00:00</FetchedDate>
+  <MatchID>710001</MatchID>
+  <SourceSystem>hattrick</SourceSystem>
+  <MatchType>1</MatchType>
+  <MatchContextId>45678</MatchContextId>
+  <HomeTeam>
+    <HomeTeamID>324567</HomeTeamID>
+    <HomeTeamName>FC Example</HomeTeamName>
+  </HomeTeam>
+  <AwayTeam>
+    <AwayTeamID>654321</AwayTeamID>
+    <AwayTeamName>SV De Gegenpressers</AwayTeamName>
+  </AwayTeam>
+  <Arena>
+    <ArenaID>324567</ArenaID>
+    <ArenaName>De Kuip van Porra</ArenaName>
+  </Arena>
+  <Team>
+    <TeamID>324567</TeamID>
+    <TeamName>FC Example</TeamName>
+    <ExperienceLevel>8</ExperienceLevel>
+    <StyleOfPlay>0</StyleOfPlay>
+    <StartingLineup>
+      <Player>
+        <PlayerID>900101</PlayerID>
+        <RoleID>100</RoleID>
+        <FirstName>Jeroen</FirstName>
+        <LastName>van Dijk</LastName>
+        <NickName>The Wall</NickName>
+        <Behaviour>0</Behaviour>
+      </Player>
+      <Player>
+        <PlayerID>900102</PlayerID>
+        <RoleID>103</RoleID>
+        <FirstName>Bram</FirstName>
+        <LastName>de Boer</LastName>
+        <NickName></NickName>
+        <Behaviour>0</Behaviour>
+      </Player>
+      <Player>
+        <PlayerID>900101</PlayerID>
+        <RoleID>17</RoleID>
+        <FirstName>Jeroen</FirstName>
+        <LastName>van Dijk</LastName>
+        <NickName>The Wall</NickName>
+      </Player>
+      <Player>
+        <PlayerID>900102</PlayerID>
+        <RoleID>18</RoleID>
+        <FirstName>Bram</FirstName>
+        <LastName>de Boer</LastName>
+        <NickName></NickName>
+      </Player>
+    </StartingLineup>
+    <Substitutions>
+      <Substitution>
+        <TeamID>324567</TeamID>
+        <SubjectPlayerID>900104</SubjectPlayerID>
+        <ObjectPlayerID>900105</ObjectPlayerID>
+        <OrderType>1</OrderType>
+        <NewPositionId>112</NewPositionId>
+        <NewPositionBehaviour>0</NewPositionBehaviour>
+        <MatchMinute>64</MatchMinute>
+        <MatchPart>2</MatchPart>
+      </Substitution>
+    </Substitutions>
+    <Lineup>
+      <Player>
+        <PlayerID>900101</PlayerID>
+        <RoleID>100</RoleID>
+        <FirstName>Jeroen</FirstName>
+        <LastName>van Dijk</LastName>
+        <NickName>The Wall</NickName>
+        <RatingStars>6.5</RatingStars>
+        <RatingStarsEndOfMatch>6.5</RatingStarsEndOfMatch>
+        <Behaviour>0</Behaviour>
+      </Player>
+      <Player>
+        <PlayerID>900102</PlayerID>
+        <RoleID>103</RoleID>
+        <FirstName>Bram</FirstName>
+        <LastName>de Boer</LastName>
+        <NickName></NickName>
+        <RatingStars>6.0</RatingStars>
+        <RatingStarsEndOfMatch>5.5</RatingStarsEndOfMatch>
+        <Behaviour>0</Behaviour>
+      </Player>
+    </Lineup>
+  </Team>
+</HattrickData>
+

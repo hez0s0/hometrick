@@ -1,0 +1,107 @@
+blueprint:
+  name: Hattrick Matchday Radio (TTS + Optional LLM)
+  description: >
+    Announces live Hattrick match events over a Home Assistant media player
+    using TTS. Optionally rewrites raw match events into short live radio
+    commentary using any configured Conversation/LLM agent.
+  domain: automation
+  input:
+    status_sensor:
+      name: Hattrick Status Sensor
+      description: The sensor created by the Hattrick integration.
+      default: sensor.hattrick_status
+      selector:
+        entity:
+          domain: sensor
+    media_player:
+      name: Speaker / Media Player
+      description: Target speaker or browser media player for radio commentary.
+      selector:
+        entity:
+          domain: media_player
+    tts_entity:
+      name: Text-to-Speech Engine
+      description: TTS engine (e.g. Piper, Google Translate TTS, or Home Assistant Cloud).
+      selector:
+        entity:
+          domain: tts
+    event_types:
+      name: Event Types to Announce
+      description: Filter which Hattrick event categories trigger an announcement.
+      default:
+        - GOAL
+        - CARD
+        - INJURY
+      selector:
+        select:
+          multiple: true
+          options:
+            - GOAL
+            - CARD
+            - INJURY
+            - INFO
+    conversation_agent:
+      name: LLM / Conversation Agent (Optional)
+      description: >
+        Optional Conversation agent (OpenAI, Google Gemini, Ollama, etc.) to
+        turn raw events into radio commentary. Leave empty to speak raw event text.
+      default: ""
+      selector:
+        conversation_agent: {}
+    radio_prompt:
+      name: Radio Commentator Prompt
+      description: Instructions sent to the LLM when a Conversation agent is selected.
+      default: >
+        You are an energetic football radio commentator. Rewrite the match event
+        below into 1-2 short, natural spoken sentences (no markdown, no emojis,
+        no hashtags). Mention the score or minute only if helpful.
+
+mode: queued
+max: 5
+
+variables:
+  status_sensor: !input status_sensor
+  event_types: !input event_types
+  conversation_agent: !input conversation_agent
+  radio_prompt: !input radio_prompt
+
+trigger:
+  - platform: event
+    event_type: hattrick_match_event
+
+condition:
+  - condition: template
+    value_template: >-
+      {{ trigger.event.data.type in event_types
+         and (trigger.event.data.text | default('') | length > 0) }}
+
+action:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ conversation_agent | default('') | length > 0 }}"
+        sequence:
+          - action: conversation.process
+            data:
+              agent_id: "{{ conversation_agent }}"
+              text: >-
+                {% set live = state_attr(status_sensor, 'live') or {} %}
+                {{ radio_prompt }}
+                Match: {{ live.get('home_team', 'Home') }} {{ trigger.event.data.home_goals }} - {{ trigger.event.data.away_goals }} {{ live.get('away_team', 'Away') }}
+                Minute: {{ trigger.event.data.minute }}
+                Event type: {{ trigger.event.data.type }}
+                Event: {{ trigger.event.data.text }}
+            response_variable: llm_reply
+          - action: tts.speak
+            target:
+              entity_id: !input tts_entity
+            data:
+              media_player_entity_id: !input media_player
+              message: "{{ llm_reply.response.speech.plain.speech }}"
+    default:
+      - action: tts.speak
+        target:
+          entity_id: !input tts_entity
+        data:
+          media_player_entity_id: !input media_player
+          message: "Minute {{ trigger.event.data.minute }}. {{ trigger.event.data.text }}"

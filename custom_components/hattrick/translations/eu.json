@@ -1,0 +1,33 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Konektatu Hattrick (CHPP OAuth)",
+        "description": "Sartu zure CHPP Consumer Key eta Secret (chpp.hattrick.org-etik) baimen esteka eskatzeko.",
+        "data": {
+          "consumer_key": "CHPP Consumer Key",
+          "consumer_secret": "CHPP Consumer Secret",
+          "team_id": "Talde ID (hautazkoa, 0 klub nagusirako)"
+        }
+      },
+      "pin": {
+        "title": "Baimendu Hattrick sarbidea",
+        "description": "Ireki beheko esteka, onartu irakurtzeko soilik den sarbidea Hattrick-en eta itsatsi egiaztapen PIN kodea:\n\n{auth_url}",
+        "data": {
+          "pin_code": "Egiaztapen PIN kodea",
+          "consumer_key": "CHPP Consumer Key pertsonalizatua (hautazkoa)",
+          "consumer_secret": "CHPP Consumer Secret pertsonalizatua (hautazkoa)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Ezin izan da Hattrick CHPP APIarekin konektatu.",
+      "invalid_auth": "PIN kode edo OAuth kredentzial baliogabeak.",
+      "missing_consumer_credentials": "CHPP Consumer Key eta Secret beharrezkoak dira.",
+      "unknown": "Espero gabeko errorea Hattrick-ekin autentifikatzean."
+    },
+    "abort": {
+      "already_configured": "Hattrick talde hau dagoeneko konfiguratuta dago."
+    }
+  }
+}

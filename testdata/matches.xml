@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<HattrickData>
+  <FileName>matches.xml</FileName>
+  <Version>2.9</Version>
+  <UserID>1234567</UserID>
+  <FetchedDate>2026-11-13 19:00:00</FetchedDate>
+  <IsYouth>False</IsYouth>
+  <Team>
+    <TeamID>324567</TeamID>
+    <TeamName>FC Example</TeamName>
+    <ShortTeamName>Example</ShortTeamName>
+    <League>
+      <LeagueID>14</LeagueID>
+      <LeagueName>Nederland</LeagueName>
+    </League>
+    <LeagueLevelUnit>
+      <LeagueLevelUnitID>45678</LeagueLevelUnitID>
+      <LeagueLevelUnitName>IV.42</LeagueLevelUnitName>
+      <LeagueLevel>4</LeagueLevel>
+    </LeagueLevelUnit>
+    <MatchList>
+      <Match>
+        <MatchID>710001</MatchID>
+        <HomeTeam>
+          <HomeTeamID>324567</HomeTeamID>
+          <HomeTeamName>FC Example</HomeTeamName>
+          <HomeTeamShortName>Example</HomeTeamShortName>
+        </HomeTeam>
+        <AwayTeam>
+          <AwayTeamID>500111</AwayTeamID>
+          <AwayTeamName>VV Eindhoven</AwayTeamName>
+          <AwayTeamShortName>Eindhoven</AwayTeamShortName>
+        </AwayTeam>
+        <MatchDate>2026-11-08 14:30:00</MatchDate>
+        <SourceSystem>hattrick</SourceSystem>
+        <MatchType>1</MatchType>
+        <MatchContextId>45678</MatchContextId>
+        <CupLevel>0</CupLevel>
+        <CupLevelIndex>0</CupLevelIndex>
+        <HomeGoals>3</HomeGoals>
+        <AwayGoals>1</AwayGoals>
+        <Status>FINISHED</Status>
+      </Match>
+      <Match>
+        <MatchID>710002</MatchID>
+        <HomeTeam>
+          <HomeTeamID>500222</HomeTeamID>
+          <HomeTeamName>Rotterdam United</HomeTeamName>
+          <HomeTeamShortName>Rotterdam</HomeTeamShortName>
+        </HomeTeam>
+        <AwayTeam>
+          <AwayTeamID>324567</AwayTeamID>
+          <AwayTeamName>FC Example</AwayTeamName>
+          <AwayTeamShortName>Example</AwayTeamShortName>
+        </AwayTeam>
+        <MatchDate>2026-11-01 14:30:00</MatchDate>
+        <SourceSystem>hattrick</SourceSystem>
+        <MatchType>1</MatchType>
+        <MatchContextId>45678</MatchContextId>
+        <CupLevel>0</CupLevel>
+        <CupLevelIndex>0</CupLevelIndex>
+        <HomeGoals>1</HomeGoals>
+        <AwayGoals>2</AwayGoals>
+        <Status>FINISHED</Status>
+      </Match>
+      <Match>
+        <MatchID>710003</MatchID>
+        <HomeTeam>
+          <HomeTeamID>324567</HomeTeamID>
+          <HomeTeamName>FC Example</HomeTeamName>
+          <HomeTeamShortName>Example</HomeTeamShortName>
+        </HomeTeam>
+        <AwayTeam>
+          <AwayTeamID>500333</AwayTeamID>
+          <AwayTeamName>Utrecht Stars</AwayTeamName>
+          <AwayTeamShortName>Utrecht</AwayTeamShortName>
+        </AwayTeam>
+        <MatchDate>2026-10-25 14:30:00</MatchDate>
+        <SourceSystem>hattrick</SourceSystem>
+        <MatchType>1</MatchType>
+        <MatchContextId>45678</MatchContextId>
+        <CupLevel>0</CupLevel>
+        <CupLevelIndex>0</CupLevelIndex>
+        <HomeGoals>2</HomeGoals>
+        <AwayGoals>2</AwayGoals>
+        <Status>FINISHED</Status>
+      </Match>
+      <Match>
+        <MatchID>710004</MatchID>
+        <HomeTeam>
+          <HomeTeamID>500444</HomeTeamID>
+          <HomeTeamName>Alkmaar Boys</HomeTeamName>
+          <HomeTeamShortName>Alkmaar</HomeTeamShortName>
+        </HomeTeam>
+        <AwayTeam>
+          <AwayTeamID>324567</AwayTeamID>
+          <AwayTeamName>FC Example</AwayTeamName>
+          <AwayTeamShortName>Example</AwayTeamShortName>
+        </AwayTeam>
+        <MatchDate>2026-10-18 14:30:00</MatchDate>
+        <SourceSystem>hattrick</SourceSystem>
+        <MatchType>1</MatchType>
+        <MatchContextId>45678</MatchContextId>
+        <CupLevel>0</CupLevel>
+        <CupLevelIndex>0</CupLevelIndex>
+        <HomeGoals>0</HomeGoals>
+        <AwayGoals>3</AwayGoals>
+        <Status>FINISHED</Status>
+      </Match>
+      <Match>
+        <MatchID>710005</MatchID>
+        <HomeTeam>
+          <HomeTeamID>324567</HomeTeamID>
+          <HomeTeamName>FC Example</HomeTeamName>
+          <HomeTeamShortName>Example</HomeTeamShortName>
+        </HomeTeam>
+        <AwayTeam>
+          <AwayTeamID>500555</AwayTeamID>
+          <AwayTeamName>Groningen FC</AwayTeamName>
+          <AwayTeamShortName>Groningen</AwayTeamShortName>
+        </AwayTeam>
+        <MatchDate>2026-10-11 14:30:00</MatchDate>
+        <SourceSystem>hattrick</SourceSystem>
+        <MatchType>1</MatchType>
+        <MatchContextId>45678</MatchContextId>
+        <CupLevel>0</CupLevel>
+        <CupLevelIndex>0</CupLevelIndex>
+        <HomeGoals>4</HomeGoals>
+        <AwayGoals>0</AwayGoals>
+        <Status>FINISHED</Status>
+      </Match>
+      <Match>
+        <MatchID>710099</MatchID>
+        <HomeTeam>
+          <HomeTeamID>654321</HomeTeamID>
+          <HomeTeamName>SV De Gegenpressers</HomeTeamName>
+          <HomeTeamShortName>Gegenpressers</HomeTeamShortName>
+        </HomeTeam>
+        <AwayTeam>
+          <AwayTeamID>324567</AwayTeamID>
+          <AwayTeamName>FC Example</AwayTeamName>
+          <AwayTeamShortName>Example</AwayTeamShortName>
+        </AwayTeam>
+        <MatchDate>2026-11-15 14:30:00</MatchDate>
+        <SourceSystem>hattrick</SourceSystem>
+        <MatchType>1</MatchType>
+        <MatchContextId>45678</MatchContextId>
+        <CupLevel>0</CupLevel>
+        <CupLevelIndex>0</CupLevelIndex>
+        <Status>UPCOMING</Status>
+        <OrdersGiven>True</OrdersGiven>
+      </Match>
+    </MatchList>
+  </Team>
+</HattrickData>
+

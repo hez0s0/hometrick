@@ -21,6 +21,7 @@ _UNASSIGNED_SHIRT_SORT_KEY = 999
 
 
 def _player_sort_key(player: Any) -> tuple[int, int]:
+    """Sort players by valid shirt number (1..99), placing unassigned numbers last."""
     shirt_number = int(getattr(player, "number", 0) or 0)
     return (
         _UNASSIGNED_SHIRT_SORT_KEY if not (1 <= shirt_number <= _MAX_SHIRT_NUMBER) else shirt_number,
@@ -29,6 +30,7 @@ def _player_sort_key(player: Any) -> tuple[int, int]:
 
 
 def _format_arena_summary(arena_name: str, arena: Any, translator: Translator) -> str:
+    """Format arena name with total and per-stand seating capacity."""
     capacity = getattr(arena, "current_capacity", None) if arena else None
     if capacity is None or getattr(capacity, "total", None) is None:
         return arena_name
@@ -44,6 +46,7 @@ def _format_arena_summary(arena_name: str, arena: Any, translator: Translator) -
 
 
 def _format_fan_summary(fans: Any, economy: Any, translator: Translator) -> str:
+    """Format fan club name and member count from fans or economy data."""
     if fans is not None:
         fan_members = getattr(fans, "members", None)
         fan_club_name = str(getattr(fans, "fan_club_name", "") or "")
@@ -59,6 +62,7 @@ def _format_fan_summary(fans: Any, economy: Any, translator: Translator) -> str:
 
 
 def _format_roster_row(player: Any, translator: Translator) -> str:
+    """Render one player row for the main squad skills Markdown table."""
     shirt_number = int(getattr(player, "number", 0) or 0)
     shirt_number_text = str(shirt_number) if 1 <= shirt_number <= _MAX_SHIRT_NUMBER else "-"
     name = f"{getattr(player, 'first_name', '')} {getattr(player, 'last_name', '')}".strip()
@@ -96,6 +100,7 @@ def _format_roster_row(player: Any, translator: Translator) -> str:
 
 
 def _format_player_details_row(player: Any, translator: Translator) -> str:
+    """Render one player row for the personality, loyalty, and career stats table."""
     shirt_number = int(getattr(player, "number", 0) or 0)
     shirt_number_text = str(shirt_number) if 1 <= shirt_number <= _MAX_SHIRT_NUMBER else "-"
     name = f"{getattr(player, 'first_name', '')} {getattr(player, 'last_name', '')}".strip()
@@ -115,6 +120,7 @@ def _format_player_details_row(player: Any, translator: Translator) -> str:
 
 
 def _render_finances_section(economy: Any, translator: Translator) -> list[str]:
+    """Render the this-week vs last-week finances Markdown table."""
     if economy is None:
         return []
     finance_rows = [
@@ -145,6 +151,7 @@ def _render_finances_section(economy: Any, translator: Translator) -> list[str]:
 
 
 def _render_staff_section(staff: Any, translator: Translator) -> list[str]:
+    """Render the club staff Markdown table when members exist."""
     staff_members = list(getattr(staff, "staff_members", None) or []) if staff else []
     if not staff_members:
         return []
@@ -166,6 +173,7 @@ def _render_staff_section(staff: Any, translator: Translator) -> list[str]:
 
 
 def _format_youth_skill(youth_skills: Any, attribute: str) -> str:
+    """Format a youth player's `current/max` skill level, using `?` for unknowns."""
     item = getattr(youth_skills, attribute, None) if youth_skills else None
     current_level = getattr(getattr(item, "skill", None), "level", None)
     max_level = getattr(getattr(item, "skill_max", None), "level", None)
@@ -175,6 +183,7 @@ def _format_youth_skill(youth_skills: Any, attribute: str) -> str:
 
 
 def _format_promote_in(youth_player: Any) -> str:
+    """Return days until youth promotion eligibility, avoiding pychpp's bool coercion."""
     # pychpp types CanBePromotedIn as bool, so read the integer element from raw XML when available.
     raw_xml = getattr(youth_player, "_data", None)
     if raw_xml is not None and hasattr(raw_xml, "findtext"):
@@ -193,6 +202,7 @@ def _format_promote_in(youth_player: Any) -> str:
 def _render_youth_section(
     youth_team: Any, youth_players: list[Any] | None, translator: Translator
 ) -> list[str]:
+    """Render the youth academy roster Markdown table when a youth team exists."""
     if youth_team is None:
         return []
     youth_team_name = str(getattr(youth_team, "name", "") or translator.t("youth_academy_default"))

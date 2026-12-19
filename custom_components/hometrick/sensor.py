@@ -25,7 +25,12 @@ async def async_setup_entry(
 
 
 class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], SensorEntity):
-    """Primary HomeTrick club & match status sensor (`sensor.hometrick_status`)."""
+    """Primary HomeTrick club & match status sensor (`sensor.hometrick_status`).
+
+    Responsibilities:
+    - Expose the current match state (`LIVE`, `SCHEDULED`, `FINISHED`, `IDLE`).
+    - Project `STATUS_ATTRIBUTES` from coordinator data for the Lovelace dashboard.
+    """
 
     _attr_name = "HomeTrick Status"
     _attr_icon = "mdi:soccer"
@@ -35,6 +40,7 @@ class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], Sen
         coordinator: HattrickDataUpdateCoordinator,
         entry: ConfigEntry,
     ) -> None:
+        """Bind the sensor to the coordinator with a stable unique ID and entity ID."""
         super().__init__(coordinator)
         self._attr_unique_id = f"{entry.entry_id}_status"
         # Pinned to match the Lovelace dashboard card contract.
@@ -42,10 +48,12 @@ class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], Sen
 
     @property
     def native_value(self) -> str:
+        """Return the current match state (`IDLE`, `SCHEDULED`, `LIVE`, or `FINISHED`)."""
         data = self.coordinator.data or {}
         return str(data.get("state", "IDLE"))
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the subset of coordinator fields exposed to the dashboard."""
         data = self.coordinator.data or {}
         return {key: data.get(key) for key in STATUS_ATTRIBUTES}

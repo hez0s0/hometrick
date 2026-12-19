@@ -15,6 +15,7 @@ _UNKNOWN_LEAGUE_POSITION = 99
 def _render_series_schedule_rows(
     league_fixtures: Any, team_id_int: int, local_timezone: ZoneInfo
 ) -> list[str]:
+    """Render Markdown schedule rows for our team's league fixtures."""
     rows: list[str] = []
     for fixture in getattr(league_fixtures, "matches", None) or ():
         home_team = getattr(fixture, "home_team", None)
@@ -41,6 +42,7 @@ def _render_series_schedule_rows(
 
 
 def _render_transfer_totals_section(transfers: Any, translator: Translator) -> list[str]:
+    """Render the cumulative buys, sales, and net transfer balance table."""
     stats = getattr(transfers, "stats", None) if transfers else None
     total_buys = int(getattr(stats, "total_sum_of_buys", 0) or 0) if stats else 0
     total_sales = int(getattr(stats, "total_sum_of_sales", 0) or 0) if stats else 0

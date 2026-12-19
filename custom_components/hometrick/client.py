@@ -2,6 +2,14 @@
 
 This module intentionally has zero Home Assistant imports so it can be imported
 both by the HACS custom integration and by standalone CLI scripts.
+
+xml_live gating inside fetch_status():
+    include_live explicit? --(yes)--> use caller flag
+            | (no)
+            v
+    ongoing match OR next match <= PRE_MATCH_WINDOW_HOURS?
+            |--(yes)--> poll xml_live -> LIVE | FINISHED | SCHEDULED | IDLE
+            |--(no)---> skip xml_live -> LIVE | SCHEDULED | FINISHED | IDLE
 """
 
 from __future__ import annotations
@@ -73,7 +81,14 @@ def _convert_currency(amount: int, rate: float) -> int:
 
 
 class HattrickClient:
-    """High-level CHPP wrapper shared by Home Assistant and the standalone CLI."""
+    """High-level CHPP wrapper shared by Home Assistant and the standalone CLI.
+
+    Responsibilities:
+    - Own the CHPP session, timezone normalisation, and Translator cache.
+    - Build the `sensor.hometrick_status` payload with `xml_live` rate-limit gating.
+    - Delegate Markdown dossier exports to `reports.fetch.export_dossiers`.
+    - Remain Home Assistant-free so CLI scripts and tests run standalone.
+    """
 
     def __init__(
         self,
@@ -87,6 +102,7 @@ class HattrickClient:
         now_fn: Callable[[], datetime] | None = None,
         language: str | None = None,
     ) -> None:
+        """Initialise the CHPP client, timezone, and translator cache."""
         self.team_id = team_id or None
         self.language = language
         self.timezone = ZoneInfo(timezone_name)
@@ -105,6 +121,7 @@ class HattrickClient:
             )
 
     def _now(self) -> datetime:
+        """Return the current time normalised to the client timezone."""
         now = self._now_fn()
         return (
             now.replace(tzinfo=self.timezone)
@@ -113,6 +130,7 @@ class HattrickClient:
         )
 
     def _resolve_team(self, team_id: int | None = None) -> tuple[Any, Any]:
+        """Fetch team details XML and select the target or primary team."""
         target_id = team_id or self.team_id
         team_details = (
             self.chpp.xml_team_details(team_id=target_id)
@@ -122,6 +140,7 @@ class HattrickClient:
         return team_details, _select_team(team_details, target_id)
 
     def _get_translator(self, team_details: Any, language: str | None = None) -> Translator:
+        """Resolve and cache a Translator for the requested or user CHPP language."""
         user_language = getattr(getattr(team_details, "user", None), "language", None)
         return build_translator(
             self.chpp,
@@ -171,6 +190,7 @@ class HattrickClient:
         try:
             training = self.chpp.xml_training(team_id=resolved_team_id)
         except Exception:
+            # Degrade gracefully so status still renders if xml_training fails.
             return None, None, None
 
         training_type_id = _safe_int(getattr(training, "training_type", None))
@@ -224,6 +244,7 @@ class HattrickClient:
 
         if should_poll_live and active_match is not None:
             live_payload, live_active, live_finished = self._fetch_live_payload(active_match)
+            # State precedence: LIVE > FINISHED > SCHEDULED > IDLE.
             if live_active:
                 return "LIVE", live_payload
             if live_finished:
@@ -245,6 +266,7 @@ class HattrickClient:
     ) -> dict[str, Any]:
         """Fetch consolidated status matching the `sensor.hometrick_status` contract."""
         now = self._now()
+        # 1. Resolve team and league standings.
         team_details, team = self._resolve_team(team_id)
         resolved_team_id = int(team.id)
         team_name = str(getattr(team, "name", ""))
@@ -254,6 +276,7 @@ class HattrickClient:
         league_position, league_table = self._fetch_league_summary(
             getattr(league_unit, "id", None), resolved_team_id
         )
+        # 2. Localise and fetch club economy and training state.
         translator = self._get_translator(team_details)
         cash_eur, expected_cash_eur, weekly_net_eur, fan_mood = self._extract_economy_summary(
             team_details, resolved_team_id, translator=translator
@@ -262,6 +285,7 @@ class HattrickClient:
             resolved_team_id, translator
         )
 
+        # 3. Partition fixtures and conditionally poll xml_live.
         matches_response = self.chpp.xml_matches(team_id=resolved_team_id)
         matches = list(getattr(getattr(matches_response, "team", None), "matches", None) or [])
         ongoing_match, next_match, last_finished = partition_matches(matches, self.timezone)
@@ -298,6 +322,7 @@ class HattrickClient:
         try:
             details = self.chpp.xml_league_details(league_level_unit_id=league_unit_id)
         except Exception:
+            # League table is optional for sensor state.
             return None, []
         league_position: int | None = None
         standings: list[dict[str, Any]] = []
@@ -343,6 +368,7 @@ class HattrickClient:
         }
 
     def _empty_live_payload(self, match: Any | None) -> dict[str, Any]:
+        """Build a default non-live match payload seeded from match metadata."""
         home_name = str(getattr(getattr(match, "home_team", None), "name", "") or "") if match else ""
         away_name = str(getattr(getattr(match, "away_team", None), "name", "") or "") if match else ""
         return {
@@ -361,6 +387,7 @@ class HattrickClient:
 
     @staticmethod
     def _select_live_match(live_matches: list[Any], match_id: int) -> Any | None:
+        """Select the live match matching `match_id`, or fall back to the first entry."""
         for match in live_matches:
             if int(getattr(match, "id", 0)) == match_id:
                 return match
@@ -368,6 +395,7 @@ class HattrickClient:
 
     @staticmethod
     def _normalise_live_events(raw_events: list[Any]) -> list[dict[str, Any]]:
+        """Normalise raw CHPP live events and sort them by ascending event ID."""
         events = [
             {
                 "id": int(getattr(event, "index", 0) or 0),

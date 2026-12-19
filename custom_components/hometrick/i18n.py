@@ -59,6 +59,7 @@ _LOCALES_DIR = Path(__file__).resolve().parent / "locales"
 
 @lru_cache(maxsize=16)
 def _load_locale_strings(lang: str) -> dict[str, str]:
+    """Load English base locale strings overlaid with the requested language JSON."""
     base = json.loads((_LOCALES_DIR / "en.json").read_text(encoding="utf-8"))
     if lang == "en":
         return base
@@ -85,6 +86,7 @@ _NAME_PREFIXES: tuple[tuple[tuple[str, ...], str], ...] = (
 
 
 def _lang_from_name(name: str) -> str | None:
+    """Infer an ISO language code from a CHPP language display name prefix."""
     lowered = name.strip().lower()
     if not lowered:
         return None
@@ -99,6 +101,7 @@ def resolve_language(
     user_language: Any | None = None,
 ) -> tuple[str, int | None]:
     """Resolve `(iso_lang, chpp_language_id)` from explicit override or CHPP User.language."""
+    # Precedence: explicit code -> CHPP language ID -> name prefix -> English.
     if explicit_lang:
         code = explicit_lang.strip().lower()[:2]
         if code in SUPPORTED_LANGS:
@@ -120,6 +123,7 @@ def resolve_language(
 
 
 def _extract_value_map(items: Any, value_attr: str = "value", label_attr: str = "label") -> dict[int, str]:
+    """Build an integer-to-label dictionary from a CHPP translations item list."""
     result: dict[int, str] = {}
     for item in items or ():
         value = getattr(item, value_attr, None)
@@ -130,6 +134,7 @@ def _extract_value_map(items: Any, value_attr: str = "value", label_attr: str = 
 
 
 def _extract_sub_levels(items: Any, fallback: tuple[str, str, str, str]) -> tuple[str, str, str, str]:
+    """Extract the four quarter-level skill names, or return `fallback` if incomplete."""
     by_value: dict[float, str] = {}
     for item in items or ():
         value = getattr(item, "value", None)
@@ -144,7 +149,12 @@ def _extract_sub_levels(items: Any, fallback: tuple[str, str, str, str]) -> tupl
 
 @dataclass(frozen=True)
 class Translator:
-    """Localised string & CHPP lookup bundle for a target language."""
+    """Localised string & CHPP lookup bundle for a target language.
+
+    Responsibilities:
+    - Hold immutable UI/report strings overlaid with CHPP `translations.xml` game terms.
+    - Expose `t(key, **kwargs)` lookup with raw-key fallback.
+    """
 
     lang: str
     strings: dict[str, str]
@@ -161,11 +171,13 @@ class Translator:
     staff_types: dict[int, str]
 
     def t(self, key: str, **kwargs: Any) -> str:
+        """Translate a string key with optional formatting, falling back to the raw key."""
         text = self.strings.get(key, key)
         return text.format(**kwargs) if kwargs else text
 
 
 def _build_static_translator(lang: str) -> Translator:
+    """Construct a Translator using local JSON strings and static English CHPP defaults."""
     strings = _load_locale_strings(lang)
     match_types = {
         type_id: strings.get(f"match_type_{type_id}", default_name)

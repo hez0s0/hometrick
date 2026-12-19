@@ -11,6 +11,7 @@ from custom_components.hometrick.client import exchange_pin, get_auth_url
 
 
 def main() -> int:
+    """Run the interactive OAuth 1.0a PIN exchange and print `.env` access tokens."""
     load_dotenv()
     consumer_key = os.getenv("CHPP_CONSUMER_KEY", "").strip()
     consumer_secret = os.getenv("CHPP_CONSUMER_SECRET", "").strip()

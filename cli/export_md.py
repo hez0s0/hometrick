@@ -13,6 +13,7 @@ from custom_components.hometrick.i18n import SUPPORTED_LANGS
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse CLI flags, load `.env` credentials, and export Markdown dossiers."""
     load_dotenv()
     parser = argparse.ArgumentParser(description="Export Hattrick Markdown dossiers.")
     parser.add_argument("--out", default="exports", help="Output directory (default: exports)")

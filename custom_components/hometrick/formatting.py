@@ -165,11 +165,13 @@ _HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
 def _attr_int(source: Any, attribute: str, default: int = 0) -> int:
+    """Read an attribute from `source` as int, returning `default` when missing or None."""
     value = getattr(source, attribute, None)
     return int(value) if value is not None else default
 
 
 def _attr_str(source: Any, attribute: str, default: str = "") -> str:
+    """Read an attribute from `source` as str, returning `default` when falsy."""
     value = getattr(source, attribute, None)
     return str(value) if value else default
 
@@ -196,6 +198,7 @@ def hattrick_season_week(timestamp: datetime) -> tuple[int, int]:
 
 
 def format_skill(level: int | None, translator: Any | None = None) -> str:
+    """Format a numeric Hattrick skill level with its localised label."""
     if level is None:
         return "-"
     skills = translator.skill_levels if translator is not None else SKILL_NAMES
@@ -227,6 +230,7 @@ def format_sector_rating(raw: int | None, translator: Any | None = None) -> str:
 
 
 def _in_ranges(code: int, ranges: tuple[tuple[int, int], ...]) -> bool:
+    """Return True if `code` falls within any inclusive `(lower, upper)` pair."""
     return any(lower <= code <= upper for lower, upper in ranges)
 
 
@@ -249,6 +253,7 @@ def classify_event_type(event_key: int | str | None) -> str:
 
 
 def _strip_html(text: str | None) -> str:
+    """Remove HTML tags and collapse consecutive whitespace."""
     if not text:
         return ""
     return re.sub(r"\s+", " ", _HTML_TAG_RE.sub("", text)).strip()
@@ -284,6 +289,7 @@ def _to_datetime(value: Any, local_timezone: ZoneInfo) -> datetime | None:
 
 
 def _select_team(team_details: Any, team_id: int | None) -> Any:
+    """Select the matching team ID, primary club, or first team from team details."""
     teams = getattr(team_details, "teams", None) or []
     if not teams:
         raise ValueError("No teams returned by CHPP teamdetails")
@@ -298,12 +304,14 @@ def _select_team(team_details: Any, team_id: int | None) -> Any:
 
 
 def _translate_or_default(translator: Any | None, key: str, default: str, **kwargs: Any) -> str:
+    """Translate `key` using `translator` when available, otherwise return `default`."""
     return translator.t(key, **kwargs) if translator is not None else default
 
 
 def _format_health_and_cards(
     injury_level: int | None, cards: int | None, translator: Any | None = None
 ) -> str:
+    """Format injury status and yellow/red card suspension state into one summary."""
     parts: list[str] = []
     effective_injury_level = INJURY_HEALTHY if injury_level is None else injury_level
     if effective_injury_level == INJURY_BRUISED:

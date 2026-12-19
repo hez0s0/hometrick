@@ -35,6 +35,7 @@ _ROLE_CAPTAIN = 18
 
 
 def _fetch_youth_data(chpp: Any, team: Any) -> tuple[Any, list[Any]]:
+    """Fetch youth team details and player list when the club has a youth academy."""
     youth_team_id = int(
         getattr(getattr(team, "youth_team", None), "id", 0)
         or getattr(team, "youth_team_id", 0)
@@ -52,6 +53,7 @@ def _fetch_youth_data(chpp: Any, team: Any) -> tuple[Any, list[Any]]:
 
 
 def _parse_raw_match_orders(raw_xml: Any) -> Any:
+    """Parse minimal match-orders attributes directly from raw CHPP XML."""
     if raw_xml is None or not hasattr(raw_xml, "findtext"):
         return None
     attitude = raw_xml.findtext(".//Attitude")
@@ -91,10 +93,12 @@ def _fetch_match_orders(chpp: Any, match_id: int, team_id: int) -> Any:
         )
         return _parse_raw_match_orders(raw_xml)
     except Exception:
+        # Match orders are optional; keep scouting export running without them.
         return None
 
 
 def _is_hattrick_match(match: Any) -> bool:
+    """Return True when a match belongs to the senior Hattrick system."""
     source_system = str(getattr(match, "source_system", "") or "").strip().lower()
     return not source_system or source_system == "hattrick"
 
@@ -106,6 +110,7 @@ def _recent_finished_matches(
     reference_time: datetime | None = None,
     max_age_days: int = MAX_SCOUTING_MATCH_AGE_DAYS,
 ) -> list[Any]:
+    """Return up to `limit` recent finished senior matches within `max_age_days`."""
     cutoff = reference_time - timedelta(days=max_age_days) if reference_time is not None else None
     finished: list[tuple[datetime, Any]] = []
     for match in matches:
@@ -124,6 +129,7 @@ def _recent_finished_matches(
 
 
 def _extract_roles_from_list(players: Any) -> tuple[str, str]:
+    """Extract set pieces taker and captain labels from a lineup player list."""
     set_pieces_taker = "-"
     captain = "-"
     for player in players or ():
@@ -137,15 +143,19 @@ def _extract_roles_from_list(players: Any) -> tuple[str, str]:
 
 
 def _merge_role(start_role: str, end_role: str) -> str:
+    """Format a role across match start and end, tracking mid-match changes."""
+    # Show "start -> end" when captain or set pieces taker changed mid-match.
     if start_role != "-" and end_role != "-" and start_role != end_role:
         return f"{start_role} -> {end_role}"
     return start_role if start_role != "-" else end_role
 
 
 def _fetch_lineup_roles(chpp: Any, match_id: int, focus_team_id: int) -> tuple[str, str]:
+    """Fetch set pieces taker and captain roles for one match lineup."""
     try:
         lineup = chpp.xml_match_lineup(match_id=match_id, team_id=focus_team_id)
     except Exception:
+        # Lineup details may be unavailable for some matches; degrade to placeholders.
         return "-", "-"
     team_lineup = getattr(lineup, "team", None)
     start_sp, start_cap = _extract_roles_from_list(getattr(team_lineup, "starting_lineup", None))
@@ -154,6 +164,7 @@ def _fetch_lineup_roles(chpp: Any, match_id: int, focus_team_id: int) -> tuple[s
 
 
 def _format_team_tactic(team_obj: Any, translator: Translator) -> str:
+    """Format a team's tactic name and optional skill level."""
     tactic_type = _attr_int(team_obj, "tactic_type")
     tactic_skill = _attr_int(team_obj, "tactic_skill")
     tactic_name = translator.tactic_types.get(
@@ -165,6 +176,7 @@ def _format_team_tactic(team_obj: Any, translator: Translator) -> str:
 
 
 def _extract_sector_ratings(ratings: Any) -> dict[str, int]:
+    """Extract the seven CHPP sector rating values into a normalised dict."""
     return {
         "midfield": _attr_int(ratings, "midfield"),
         "right_def": _attr_int(ratings, "right_defense"),
@@ -177,6 +189,7 @@ def _extract_sector_ratings(ratings: Any) -> dict[str, int]:
 
 
 def _extract_chances(team_obj: Any) -> dict[str, int] | None:
+    """Extract per-channel chance counts if present on `team_obj`."""
     chances = getattr(team_obj, "chances", None)
     if chances is None:
         return None
@@ -187,6 +200,7 @@ def _extract_chances(team_obj: Any) -> dict[str, int] | None:
 
 
 def _extract_team_review(team_obj: Any, translator: Translator) -> dict[str, Any]:
+    """Build one team's post-match review dictionary (tactics, attitude, ratings, chances)."""
     raw_attitude = getattr(team_obj, "team_attitude", None)
     attitude = (
         translator.attitude.get(int(raw_attitude), str(raw_attitude))
@@ -204,6 +218,7 @@ def _extract_team_review(team_obj: Any, translator: Translator) -> dict[str, Any
 
 
 def _extract_possession(match_data: Any, is_home: bool) -> dict[str, int | None] | None:
+    """Extract first- and second-half possession percentages relative to our team."""
     possession = getattr(match_data, "possession", None)
     if possession is None:
         return None
@@ -222,17 +237,20 @@ def _extract_possession(match_data: Any, is_home: bool) -> dict[str, int | None]
 
 
 def _is_key_event(type_id: int) -> bool:
+    """Return True for match events worth keeping in the post-match review."""
     if classify_event_type(type_id) in ("GOAL", "CARD", "INJURY"):
         return True
     # CHPP EventTypeIDs: 350-379 are substitutions/tactical order triggers; 301-315 are weather/special events.
     if 350 <= type_id <= 379 or 301 <= type_id <= 315:
         return True
+    # Include key chance variants in 205-284 beyond goal/card/injury ranges.
     return 205 <= type_id <= 284 and (type_id % 10 >= 5)
 
 
 def _format_fallback_events(
     match_data: Any, team_names: dict[int, str], translator: Translator
 ) -> list[str]:
+    """Build key event lines from goals, bookings, and injuries when events list is empty."""
     entries: list[tuple[int, int, str]] = []
     for goal in getattr(match_data, "goals", None) or ():
         minute = _attr_int(goal, "minute")
@@ -261,6 +279,7 @@ def _format_fallback_events(
 def _extract_match_events(
     match_data: Any, team_names: dict[int, str], translator: Translator
 ) -> list[str]:
+    """Return up to 20 chronological key event lines for the post-match review."""
     raw_events = list(getattr(match_data, "events", None) or ())
     if not raw_events:
         return _format_fallback_events(match_data, team_names, translator)
@@ -287,6 +306,7 @@ def _build_last_match_review(
     opponent_team: Any,
     translator: Translator,
 ) -> dict[str, Any]:
+    """Assemble the complete post-match review payload for our latest match."""
     team_names = {
         _attr_int(focus_team, "id"): _attr_str(focus_team, "name", "-"),
         _attr_int(opponent_team, "id"): _attr_str(opponent_team, "name", "-"),
@@ -310,6 +330,7 @@ def _build_last_match_review(
 def _is_stale_match(
     match_datetime: datetime | None, reference_time: datetime | None, max_age_days: int
 ) -> bool:
+    """Return True when a match date is missing or older than `max_age_days`."""
     if reference_time is None:
         return False
     return match_datetime is None or match_datetime < reference_time - timedelta(days=max_age_days)
@@ -381,6 +402,7 @@ def _fetch_match_snapshots(
     reference_time: datetime | None = None,
     capture_first_review: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Fetch snapshots for finished matches and optionally capture the newest match review."""
     snapshots: list[dict[str, Any]] = []
     first_review: dict[str, Any] | None = None
     for match in matches:
@@ -501,6 +523,7 @@ def _export_series_report(
     our_players: list[Any],
     translator: Translator | None = None,
 ) -> Path:
+    """Fetch series standings, fixtures, rival squads, and transfers, then write report 03."""
     league_unit_id = int(getattr(getattr(team, "league_level_unit", None), "id", 0) or 0)
     league_details = (
         _safe_call(chpp.xml_league_details, league_level_unit_id=league_unit_id)
@@ -545,17 +568,20 @@ def export_dossiers(
     translator = translator or default_translator()
     season, week = hattrick_season_week(now)
 
+    # 1. Fetch core club data (players, training, economy, fixtures).
     players_response = chpp.xml_players(team_id=resolved_team_id, include_match_info=True)
     our_players = list(getattr(getattr(players_response, "team", None), "players", None) or [])
     training_response = chpp.xml_training(team_id=resolved_team_id)
     economy_response = chpp.xml_economy(team_id=resolved_team_id)
     matches_response = chpp.xml_matches(team_id=resolved_team_id)
 
+    # 2. Fetch optional enrichment endpoints (best-effort).
     staff_response = _safe_call(chpp.xml_staff_list, team_id=resolved_team_id)
     arena_response = _safe_call(chpp.xml_arena_details, team_id=resolved_team_id)
     fans_response = _safe_call(chpp.xml_fans, team_id=resolved_team_id)
     youth_team_response, youth_players = _fetch_youth_data(chpp, team)
 
+    # 3. Build recent match snapshots and next-opponent scouting context.
     matches = list(getattr(getattr(matches_response, "team", None), "matches", None) or [])
     _, next_match, _ = partition_matches(matches, local_timezone)
     our_finished = _recent_finished_matches(
@@ -579,6 +605,7 @@ def export_dossiers(
         reference_time=now,
     )
 
+    # 4. Render and write Markdown dossiers.
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 

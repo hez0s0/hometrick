@@ -1,4 +1,14 @@
-"""DataUpdateCoordinator for HomeTrick with dynamic live polling and bus events."""
+"""DataUpdateCoordinator for HomeTrick with dynamic live polling and bus events.
+
+Polling and event lifecycle:
+    IDLE / SCHEDULED (> pre-match window) --[15m]--> fetch_status()
+            |
+            v  (hours_until <= PRE_MATCH_WINDOW_HOURS or state == LIVE)
+    PRE-MATCH / LIVE --[60s]--> fetch_status() -> fire unseen hometrick_match_event
+            |
+            v  (LIVE -> FINISHED transition, once)
+    auto-export Markdown dossiers -> revert to 15m idle polling
+"""
 
 from __future__ import annotations
 
@@ -23,7 +33,14 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Coordinates CHPP polling, live match events, and post-match Markdown exports."""
+    """Coordinates CHPP polling, live match events, and post-match Markdown exports.
+
+    Responsibilities:
+    - Poll `HattrickClient.fetch_status` inside Home Assistant's executor.
+    - Switch polling cadence between 15m idle and 60s live/pre-match.
+    - Track the event watermark and emit unseen `hometrick_match_event` bus events.
+    - Trigger a one-shot post-match Markdown export on `LIVE -> FINISHED`.
+    """
 
     def __init__(
         self,
@@ -31,6 +48,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         client: HattrickClient,
         export_dir: str | Path | None = None,
     ) -> None:
+        """Initialise the coordinator with idle polling and event watermark state."""
         super().__init__(
             hass,
             _LOGGER,
@@ -49,6 +67,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch CHPP status, adjust polling cadence, emit live events, and run post-match export."""
+        # 1. Fetch latest CHPP snapshot in executor.
         try:
             data = await self.hass.async_add_executor_job(self.client.fetch_status)
         except Exception as error:
@@ -58,6 +77,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         next_match = data.get("next_match") or {}
         live = data.get("live") or {}
 
+        # 2. Adapt polling cadence and emit unseen live match events.
         self._update_polling_interval(state, next_match)
         self._dispatch_live_events(state, live)
 
@@ -84,6 +104,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _build_event_payloads(
         self, live: dict[str, Any], match_id: int, last_event_id: int
     ) -> list[dict[str, Any]]:
+        """Build bus event payloads for unseen live events, or a summary fallback."""
         home_goals = int(live.get("home_goals", 0) or 0)
         away_goals = int(live.get("away_goals", 0) or 0)
         default_minute = int(live.get("minute", 0) or 0)
@@ -93,6 +114,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if int(event.get("id", 0) or 0) > self._last_event_id
         ]
         if not new_events:
+            # Fall back to summary fields if events list omits items newer than the watermark.
             return [
                 {
                     "event_id": last_event_id,
@@ -152,6 +174,7 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
 
     async def _safe_export_markdown(self) -> None:
+        """Run automatic post-match Markdown export without failing the poll cycle."""
         try:
             paths = await self.async_export_markdown()
             _LOGGER.info("Post-match Hattrick Markdown export written: %s", paths)

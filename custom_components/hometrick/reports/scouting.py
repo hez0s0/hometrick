@@ -29,6 +29,7 @@ _SECTOR_MATCHUPS: tuple[tuple[str, str, str], ...] = (
 
 
 def _format_opponent_coach(opponent_team: Any, translator: Translator) -> str:
+    """Format opponent coach summary, falling back to power rating and unbeaten streak."""
     if opponent_team is None:
         return "-"
     opponent_trainer = getattr(opponent_team, "trainer", None)
@@ -48,6 +49,7 @@ def _format_opponent_coach(opponent_team: Any, translator: Translator) -> str:
 
 
 def _format_match_result(goals_for: int, goals_against: int, translator: Translator) -> str:
+    """Format match score prefixed with localised win/draw/loss marker."""
     if goals_for > goals_against:
         outcome = translator.t("res_w")
     elif goals_for < goals_against:
@@ -60,6 +62,7 @@ def _format_match_result(goals_for: int, goals_against: int, translator: Transla
 def _render_match_orders_section(
     match_orders: Any, our_players: list[Any] | None, translator: Translator
 ) -> list[str]:
+    """Render the submitted match orders Markdown table when available."""
     if match_orders is None or getattr(match_orders, "available", True) is False:
         return []
     attitude_code = _attr_int(match_orders, "attitude")
@@ -126,6 +129,7 @@ def _render_sector_comparison(
 
 
 def _render_match_table(title: str, snapshots: list[dict[str, Any]], translator: Translator) -> list[str]:
+    """Render a recent-matches Markdown table with tactics and sector ratings."""
     cols = " | ".join(
         translator.t(column_key)
         for column_key in (
@@ -187,6 +191,7 @@ def _fixture_overview_fields(
     local_timezone: ZoneInfo,
     translator: Translator,
 ) -> dict[str, Any]:
+    """Build formatted overview fields for the next fixture summary table."""
     kickoff_datetime = _to_datetime(getattr(next_match, "date", None), local_timezone) if next_match else None
     kickoff_text = (
         kickoff_datetime.isoformat(timespec="seconds")
@@ -220,6 +225,7 @@ def _fixture_overview_fields(
 
 
 def _format_possession_pair(first: int | None, second: int | None) -> str:
+    """Format first- and second-half possession percentages as `X% / Y%`."""
     if first is None and second is None:
         return "-"
     first_text = f"{first}%" if first is not None else "-"
@@ -228,6 +234,7 @@ def _format_possession_pair(first: int | None, second: int | None) -> str:
 
 
 def _format_chances_summary(chances: dict[str, int] | None) -> str:
+    """Format left/centre/right/special/other chance counts."""
     if not chances:
         return "-"
     return (
@@ -306,6 +313,7 @@ def render_scouting_markdown(
     )
 
     lines = [
+        # Frontmatter and next fixture overview.
         "---",
         f'generated_at: "{now.isoformat(timespec="seconds")}"',
         f"team_id: {team.id}",
@@ -332,6 +340,7 @@ def render_scouting_markdown(
         f"| **{translator.t('label_opponent_coach')}** | {fixture_overview['opponent_coach']} |",
         f"| **{translator.t('label_lineup_orders_given')}** | {fixture_overview['orders']} |",
         "",
+        # Orders, head-to-head mirrored sector deltas, and recent form tables.
         *_render_match_orders_section(match_orders, our_players, translator),
         *_render_sector_comparison(our_snapshots, opponent_snapshots, translator),
         *_render_match_table(translator.t("scouting_sec_3", team_name=team.name), our_snapshots, translator),
@@ -340,6 +349,7 @@ def render_scouting_markdown(
             opponent_snapshots,
             translator,
         ),
+        # Post-match review of our latest finished match.
         *_render_last_match_review(last_match_review, translator),
     ]
     return "\n".join(lines) + "\n"

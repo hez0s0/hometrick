@@ -202,6 +202,7 @@ test("GET /chpp signs request, streams XML, logs hashed client, and rejects miss
   assert.equal(entry.client, expectedHash);
   assert.equal(entry.status, 200);
   assert.equal(typeof entry.ms, "number");
+  assert.equal(entry.version, "dev");
   assert.ok(!logs[0].includes("user_access_token_xyz"));
   assert.ok(!logs[0].includes("user_access_secret_xyz"));
   assert.ok(!logs[0].includes("Authorization"));

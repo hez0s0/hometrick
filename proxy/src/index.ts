@@ -6,6 +6,7 @@
  */
 
 import { buildOAuthHeader, sha256Prefix } from "./oauth.ts";
+import { PROXY_VERSION } from "./version.ts";
 
 export interface Env {
   CHPP_CONSUMER_KEY: string;
@@ -266,6 +267,7 @@ export async function handleRequest(
         client: clientHash,
         status: response.status,
         ms: Date.now() - startMs,
+        version: PROXY_VERSION,
       }),
     );
   }

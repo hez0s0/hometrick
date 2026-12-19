@@ -1,0 +1,72 @@
+name: Deploy Proxy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "proxy/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-proxy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test, Build & Deploy Scaleway Function
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Run proxy unit tests
+        run: node --test proxy/test/proxy.test.ts
+
+      - name: Install TypeScript and build archive
+        working-directory: proxy
+        run: |
+          npm ci
+          printf 'export const PROXY_VERSION = "%s";\n' "${GITHUB_SHA::7}" > src/version.ts
+          npm run build
+          zip -r hometrick-proxy.zip package.json dist
+
+      - name: Set up Scaleway CLI
+        uses: scaleway/action-scw@v0
+        with:
+          access-key: ${{ secrets.SCW_ACCESS_KEY }}
+          secret-key: ${{ secrets.SCW_SECRET_KEY }}
+          default-project-id: ${{ secrets.SCW_DEFAULT_PROJECT_ID }}
+          default-region: ${{ secrets.SCW_REGION }}
+          save-config: true
+          export-config: true
+
+      - name: Upload archive and deploy function
+        env:
+          SCW_REGION: ${{ secrets.SCW_REGION }}
+          SCW_FUNCTION_ID: ${{ secrets.SCW_FUNCTION_ID }}
+        run: |
+          set -euo pipefail
+          archive="proxy/hometrick-proxy.zip"
+          archive_size="$(wc -c < "${archive}" | tr -d ' ')"
+
+          upload_json="$(scw function function get-upload-url "${SCW_FUNCTION_ID}" \
+            region="${SCW_REGION}" \
+            content-length="${archive_size}" \
+            -o json)"
+
+          upload_url="$(jq -r '.url' <<< "${upload_json}")"
+          mapfile -t header_args < <(
+            jq -r '(.headers // {}) | to_entries[] | .key as $k | .value[] | "-H", "\($k): \(.)"' <<< "${upload_json}"
+          )
+
+          curl -fsSL -X PUT "${header_args[@]}" --data-binary "@${archive}" "${upload_url}"
+          scw function function deploy "${SCW_FUNCTION_ID}" region="${SCW_REGION}"

@@ -7,7 +7,7 @@ HomeTrick includes a minimal, stateless TypeScript proxy in `proxy/` designed fo
 - **Stateless in-memory signing:** The function holds only the developer's `CHPP_CONSUMER_KEY` and `CHPP_CONSUMER_SECRET` as Scaleway Function Secrets.
 - **No token storage or caching:** User access tokens (`X-CHPP-Token` / `X-CHPP-Token-Secret`) transit the function strictly in memory to compute the OAuth 1.0a HMAC-SHA1 signature and are never persisted or logged. Every response returns `Cache-Control: no-store`.
 - **Read-only scope:** `POST /oauth/request_token` always enforces `oauth_callback=oob` and `scope=""` (strictly read-only CHPP access).
-- **Structured logs:** Each request emits one JSON line: `{"file","action","client","status","ms"}` where `client` is the first 8 hex characters of `SHA-256(access_token)`. Raw tokens, secrets, PINs, and `Authorization` headers are never logged.
+- **Structured logs:** Each request emits one JSON line: `{"file","action","client","status","ms","version"}` where `client` is the first 8 hex characters of `SHA-256(access_token)` and `version` is the short git commit SHA stamped during CI deployment (`"dev"` locally). Raw tokens, secrets, PINs, and `Authorization` headers are never logged.
 - **Runtime-agnostic core:** `proxy/src/index.ts` and `proxy/src/oauth.ts` use only standard Web APIs (`Request`, `Response`, `fetch`, `crypto.subtle`) with zero runtime dependencies; `proxy/src/scaleway.ts` adapts Scaleway's `{ path, httpMethod, headers, queryStringParameters, body }` event to `handleRequest`.
 
 ## Endpoints
@@ -66,12 +66,38 @@ zip -r hometrick-proxy.zip package.json dist
    https://<namespace-id>-hometrick-proxy.functions.fnc.fr-par.scw.cloud
    ```
 
-## 4. Wire the Proxy URL into HomeTrick
+## 4. Automated Deployment (GitHub Actions)
+
+A workflow at `.github/workflows/deploy-proxy.yml` runs on pushes to `main` touching `proxy/**` and on manual `workflow_dispatch`. It runs `node --test proxy/test/proxy.test.ts`, installs TypeScript in `proxy/` with `npm ci`, builds `dist/`, zips `package.json` and `dist/`, and uploads/deploys the archive to your existing Scaleway function using `scaleway/action-scw`.
+
+### Least-Privilege Scaleway IAM Setup
+
+1. In the [Scaleway Console](https://console.scaleway.com/), open **IAM -> Applications** and create a dedicated application (e.g. `hometrick-proxy-deploy`).
+2. Attach an IAM **Policy** scoped **only to the target Project** (not the whole organisation) with:
+   - `FunctionsFullAccess` (required to request an upload URL and deploy the function)
+   - `ContainerRegistryFullAccess` (required behind the scenes because Scaleway builds and pushes the function container image during deployment)
+3. Under that application, generate an **API key** and store the `access_key` and `secret_key` safely (never commit them to git).
+
+### GitHub Actions Secrets
+
+Add these repository secrets under **Settings -> Secrets and variables -> Actions**:
+
+| Secret | Value |
+| :--- | :--- |
+| `SCW_ACCESS_KEY` | Access key of the dedicated IAM application |
+| `SCW_SECRET_KEY` | Secret key of the dedicated IAM application |
+| `SCW_DEFAULT_PROJECT_ID` | UUID of the Scaleway Project hosting the function namespace |
+| `SCW_REGION` | Region of the namespace, e.g. `fr-par` or `nl-ams` |
+| `SCW_FUNCTION_ID` | UUID of the existing `hometrick-proxy` function |
+
+The existing function **Secrets** (`CHPP_CONSUMER_KEY` and `CHPP_CONSUMER_SECRET`) are preserved across code-archive deployments.
+
+## 5. Wire the Proxy URL into HomeTrick
 
 - **As the integration default:** Set `DEFAULT_PROXY_URL` in `custom_components/hometrick/const.py` to your deployed `*.functions.fnc.<region>.scw.cloud` URL before cutting a release.
 - **Per-environment override (HA or CLI):** Set the `HOMETRICK_PROXY_URL` environment variable (in Home Assistant or `.env`) to point at your function without editing code.
 
-## 5. Verification & Debugging
+## 6. Verification & Debugging
 
 - **Smoke-check `request_token`:**
   ```powershell

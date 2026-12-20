@@ -9,7 +9,7 @@ description = "HomeTrick — Hattrick HACS Custom Integration and CLI Markdown E
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "pychpp>=0.5.0",
+    "pychpp>=0.6.1",
     "python-dotenv>=1.0.0",
     "tzdata>=2024.1; sys_platform == 'win32'",
 ]

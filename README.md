@@ -18,7 +18,7 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 - **Live Match Events (`hometrick_match_event`)** — Fires `GOAL`, `CARD`, `INJURY`, and `INFO` events for Home Assistant automations and notifications.
 - **Matchday Radio Blueprint** — Included TTS + optional LLM commentary blueprint that announces live match events on your media players.
 - **Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and optional `03_series_and_strategy.md` on demand via `hometrick.export_markdown` / CLI, or optionally after matches (`LIVE -> FINISHED`, opt-in in integration options) with finished-match caching.
-- **Multi-language (i18n)** — Supports **English (`en`)**, **Spanish (`es`)**, and **Dutch (`nl`)**. Game terms are auto-detected from your Hattrick account via CHPP `translations.xml`, with optional overrides (`--lang` / `HATTRICK_LANG` / service `language`).
+- **Multi-language (i18n)** — Supports 10 languages: **English (`en`)**, **Spanish (`es`)**, **Dutch (`nl`)**, **German (`de`)**, **French (`fr`)**, **Italian (`it`)**, **Portuguese (`pt`)**, **Catalan (`ca`)**, **Galician (`gl`)**, and **Basque (`eu`)**. Game terms are auto-detected from your Hattrick account via CHPP `translations.xml`, with optional overrides (`--lang` / `HATTRICK_LANG` / service `language`).
 
 ---
 
@@ -118,10 +118,10 @@ With `.venv` activated:
 | `python -m cli.auth_cli` | Interactive OAuth 1.0a flow (`request_token` -> PIN -> `access_token`) |
 | `python -m cli.export_md` | Generates `exports/01_squad_and_training.md` and `exports/02_next_match_scouting.md` |
 | `python -m cli.export_md --series` | Also generates `exports/03_series_and_strategy.md` (extra CHPP requests) |
-| `python -m cli.export_md --lang es --out exports/es` | Export reports in Spanish (supports `en`, `es`, `nl`) |
+| `python -m cli.export_md --lang es --out exports/es` | Export reports in Spanish (supports `en`, `es`, `nl`, `de`, `fr`, `it`, `pt`, `ca`, `gl`, `eu`) |
 | `python -m pytest -v` | Runs unit tests against mocked `pychpp` responses |
 
-Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-id <id>` (overrides `TEAM_ID`), `--series`, and `--lang en|es|nl` (defaults to `HATTRICK_LANG` or your Hattrick account language).
+Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-id <id>` (overrides `TEAM_ID`), `--series`, and `--lang <code>` (`en`, `es`, `nl`, `de`, `fr`, `it`, `pt`, `ca`, `gl`, `eu`; defaults to `HATTRICK_LANG` or your Hattrick account language).
 
 </details>
 

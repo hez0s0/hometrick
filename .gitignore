@@ -30,9 +30,13 @@ proxy/*.zip
 # IDE and editor files
 .idea/
 .vscode/
+*.code-workspace
 *.swp
 *.swo
 *~
+
+# Local notes
+to-do.md
 
 # OS generated files
 .DS_Store

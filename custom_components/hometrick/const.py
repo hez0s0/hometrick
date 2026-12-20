@@ -9,6 +9,8 @@ from pathlib import Path
 DOMAIN = "hometrick"
 PLATFORMS = ["sensor"]
 SENSOR_ENTITY_ID = "sensor.hometrick_status"
+REPORTS_SENSOR_ENTITY_ID = "sensor.hometrick_reports"
+REPORT_UNRECORDED_ATTRIBUTES = frozenset({"squad_md", "scouting_md", "series_md"})
 
 
 def _load_manifest_version() -> str:

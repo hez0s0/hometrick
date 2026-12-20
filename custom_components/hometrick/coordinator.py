@@ -36,8 +36,57 @@ from .const import (
     STATE_LIVE,
     STATE_SCHEDULED,
 )
+from .formatting import (
+    SCOUTING_REPORT_FILENAME,
+    SERIES_REPORT_FILENAME,
+    SQUAD_REPORT_FILENAME,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+_REPORT_FILES: tuple[tuple[str, str], ...] = (
+    ("squad", SQUAD_REPORT_FILENAME),
+    ("scouting", SCOUTING_REPORT_FILENAME),
+    ("series", SERIES_REPORT_FILENAME),
+)
+
+
+def _parse_report_markdown(raw_text: str) -> tuple[str | None, str]:
+    """Strip YAML frontmatter for Lovelace rendering and extract `generated_at`."""
+    lines = raw_text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None, raw_text.strip()
+
+    generated_at: str | None = None
+    for index, line in enumerate(lines[1:], start=1):
+        if line.strip() == "---":
+            body = "\n".join(lines[index + 1 :]).lstrip("\r\n")
+            return generated_at, body
+        if line.startswith("generated_at:"):
+            generated_at = line.split(":", 1)[1].strip().strip('"').strip("'") or None
+    return None, raw_text.strip()
+
+
+def _read_reports_from_dir(
+    target_dir: Path,
+    exported_paths: dict[str, Path] | None = None,
+) -> tuple[str | None, dict[str, str | None]]:
+    """Read exported Markdown dossiers from disk with frontmatter stripped."""
+    reports: dict[str, str | None] = {f"{key}_md": None for key, _ in _REPORT_FILES}
+    latest_generated_at: str | None = None
+    for key, filename in _REPORT_FILES:
+        file_path = (exported_paths or {}).get(key) or (target_dir / filename)
+        if not isinstance(file_path, Path) or not file_path.is_file():
+            continue
+        try:
+            raw_text = file_path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        generated_at, body = _parse_report_markdown(raw_text)
+        reports[f"{key}_md"] = body
+        if generated_at and (latest_generated_at is None or generated_at > latest_generated_at):
+            latest_generated_at = generated_at
+    return latest_generated_at, reports
 
 
 class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -74,6 +123,8 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._previous_state: str | None = None
         self._last_live_match_id: int = 0
         self._last_event_id: int = 0
+        self.reports: dict[str, str | None] = {f"{key}_md": None for key, _ in _REPORT_FILES}
+        self.reports_last_exported: str | None = None
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch CHPP status, adjust polling cadence, emit live events, and run post-match export."""
@@ -211,18 +262,36 @@ class HattrickDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         self._last_event_id = last_event_id
 
+    async def async_load_reports(self) -> None:
+        """Load any previously exported Markdown dossiers from `export_dir`."""
+        generated_at, reports = await self.hass.async_add_executor_job(
+            _read_reports_from_dir, self.export_dir
+        )
+        self.reports = reports
+        self.reports_last_exported = generated_at
+
     async def async_export_markdown(
         self, output_dir: str | Path | None = None, language: str | None = None
     ) -> dict[str, Path]:
         """Export squad and scouting Markdown dossiers in the executor."""
         target_dir = Path(output_dir) if output_dir is not None else self.export_dir
         if language is not None:
-            return await self.hass.async_add_executor_job(
+            paths = await self.hass.async_add_executor_job(
                 lambda: self.client.export_markdown(target_dir, language=language)
             )
-        return await self.hass.async_add_executor_job(
-            self.client.export_markdown, target_dir
+        else:
+            paths = await self.hass.async_add_executor_job(
+                self.client.export_markdown, target_dir
+            )
+        generated_at, reports = await self.hass.async_add_executor_job(
+            _read_reports_from_dir, target_dir, paths
         )
+        self.reports = reports
+        if generated_at is not None:
+            self.reports_last_exported = generated_at
+        if hasattr(self, "async_update_listeners"):
+            self.async_update_listeners()
+        return paths
 
     async def _safe_export_markdown(self) -> None:
         """Run automatic post-match Markdown export without failing the poll cycle."""

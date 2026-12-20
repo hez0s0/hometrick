@@ -65,6 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     auto_export = bool(options.get(CONF_AUTO_EXPORT, data.get(CONF_AUTO_EXPORT, False)))
     coordinator = HattrickDataUpdateCoordinator(hass, client, auto_export=auto_export)
     await coordinator.async_config_entry_first_refresh()
+    await coordinator.async_load_reports()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

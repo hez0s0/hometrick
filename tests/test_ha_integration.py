@@ -705,9 +705,17 @@ def test_sensor_setup_entry_and_none_data_fallback(ha_modules):
     added: list[Any] = []
     asyncio.run(ha_modules.sensor.async_setup_entry(hass, SimpleNamespace(entry_id="entry_1"), added.extend))
 
-    assert len(added) == 1
+    assert len(added) == 2
+    assert added[0].entity_id == "sensor.hometrick_status"
     assert added[0].native_value == "IDLE"
     assert all(v is None for v in added[0].extra_state_attributes.values())
+    assert added[1].entity_id == "sensor.hometrick_reports"
+    assert added[1].native_value is None
+    assert added[1].extra_state_attributes == {
+        "squad_md": None,
+        "scouting_md": None,
+        "series_md": None,
+    }
 
 
 def test_config_flow_proxy_mode_skips_consumer_keys_and_omits_secrets(ha_modules, monkeypatch):
@@ -813,3 +821,48 @@ def test_async_setup_entry_supports_proxy_and_legacy_four_credential_entries(ha_
     assert legacy_kwargs["consumer_key"] == "ck_legacy"
     assert legacy_kwargs["consumer_secret"] == "cs_legacy"
     assert legacy_kwargs["access_token"] == "at_legacy"
+
+
+def test_reports_sensor_loads_disk_and_updates_on_export(ha_modules, tmp_path):
+    hass = _FakeHass(config_dir=str(tmp_path))
+    export_dir = tmp_path / "exports" / "hometrick"
+    export_dir.mkdir(parents=True)
+    squad_file = export_dir / "01_squad_and_training.md"
+    squad_file.write_text(
+        '---\ngenerated_at: "2026-04-01T10:00:00+02:00"\nteam_id: 123\n---\n\n# Squad\n\nBody',
+        encoding="utf-8",
+    )
+
+    client = MagicMock()
+    coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(
+        hass, client, export_dir=export_dir
+    )
+    coordinator.async_update_listeners = MagicMock()
+    entry = SimpleNamespace(entry_id="entry_reports")
+    reports_sensor = ha_modules.sensor.HattrickReportsSensor(coordinator, entry)
+
+    asyncio.run(coordinator.async_load_reports())
+
+    assert reports_sensor.entity_id == "sensor.hometrick_reports"
+    assert reports_sensor._unrecorded_attributes == frozenset({"squad_md", "scouting_md", "series_md"})
+    assert reports_sensor.native_value == "2026-04-01T10:00:00+02:00"
+    assert reports_sensor.extra_state_attributes["squad_md"] == "# Squad\n\nBody"
+    assert reports_sensor.extra_state_attributes["scouting_md"] is None
+    assert reports_sensor.extra_state_attributes["series_md"] is None
+
+    scouting_file = export_dir / "02_next_match_scouting.md"
+
+    def _fake_export(target_dir: Path) -> dict[str, Path]:
+        scouting_file.write_text(
+            '---\ngenerated_at: "2026-04-02T12:30:00+02:00"\n---\n\n# Scouting\n\nRival notes',
+            encoding="utf-8",
+        )
+        return {"squad": squad_file, "scouting": scouting_file}
+
+    client.export_markdown.side_effect = _fake_export
+    asyncio.run(coordinator.async_export_markdown())
+
+    assert reports_sensor.native_value == "2026-04-02T12:30:00+02:00"
+    assert reports_sensor.extra_state_attributes["scouting_md"] == "# Scouting\n\nRival notes"
+    assert reports_sensor.extra_state_attributes["squad_md"] == "# Squad\n\nBody"
+    coordinator.async_update_listeners.assert_called_once()

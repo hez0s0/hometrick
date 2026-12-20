@@ -149,3 +149,22 @@ views:
             icon: mdi:file-document-arrow-right
             action_name: Export
             service: hometrick.export_markdown
+
+  - title: Reports
+    path: reports
+    icon: mdi:file-document-outline
+    cards:
+      - type: markdown
+        title: Next Match Scouting
+        content: |
+          {{ state_attr('sensor.hometrick_reports', 'scouting_md') or 'No scouting report exported yet. Run `hometrick.export_markdown` from the Matchday & Club view.' }}
+
+      - type: markdown
+        title: Squad & Training
+        content: |
+          {{ state_attr('sensor.hometrick_reports', 'squad_md') or 'No squad report exported yet. Run `hometrick.export_markdown` from the Matchday & Club view.' }}
+
+      - type: markdown
+        title: Series & Strategy
+        content: |
+          {{ state_attr('sensor.hometrick_reports', 'series_md') or 'No series report found (`03_series_and_strategy.md`).' }}

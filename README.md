@@ -51,6 +51,7 @@ HomeTrick uses a strictly read-only OAuth 1.0a flow via its stateless signing pr
 | Type | Name | Description |
 | :--- | :--- | :--- |
 | **Sensor** | `sensor.hometrick_status` | Current match state, kickoff times, live score, and club status attributes. |
+| **Sensor** | `sensor.hometrick_reports` | Latest exported Markdown dossiers (`squad_md`, `scouting_md`, `series_md`, excluded from Recorder) for Lovelace `markdown` cards. |
 | **Event** | `hometrick_match_event` | Fired during live matches with `GOAL`, `CARD`, `INJURY`, or `INFO` payloads. |
 | **Service** | `hometrick.export_markdown` | Generates Markdown squad, scouting, and optional series reports on demand (supports `language` override). |
 
@@ -60,7 +61,9 @@ HomeTrick uses a strictly read-only OAuth 1.0a flow via its stateless signing pr
 
 Ready-to-use templates using only native Home Assistant features:
 
-- **Stock Lovelace Dashboard:** [`examples/dashboards/hometrick_dashboard.yaml`](examples/dashboards/hometrick_dashboard.yaml) — Built with standard cards (`markdown`, `conditional`, `entities`). Create a new dashboard in HA, open **Edit → Raw configuration editor**, and paste the file contents.
+- **Minimal Starter Dashboard:** [`examples/dashboards/hometrick_dashboard.yaml`](examples/dashboards/hometrick_dashboard.yaml) — Simple stock cards (`markdown`, `conditional`, `entities`). Create a new dashboard in HA, open **Edit → Raw configuration editor**, and paste the file contents.
+- **Matchday Command Centre:** [`examples/dashboards/hometrick_matchday_dashboard.yaml`](examples/dashboards/hometrick_matchday_dashboard.yaml) — Rich `sections` view focused on live matchday: adaptive scoreboard + match-clock bar, colour-coded event timeline, traffic-light lineup alert, economy KPIs, training bars, and zone-tinted league standings (includes a sample `LIVE` state snippet for previewing/screenshots).
+- **Home Dashboard Showcase (Compact Widget):** [`examples/dashboards/hometrick_home_showcase.yaml`](examples/dashboards/hometrick_home_showcase.yaml) — Example everyday Home Assistant dashboard showing a drop-in compact HomeTrick HUD card alongside native clock, weather, lights, thermostat, and media cards.
 - **Matchday Radio (TTS + Optional LLM):** [`examples/automation/hometrick_matchday_radio.yaml`](examples/automation/hometrick_matchday_radio.yaml) — Listens for `hometrick_match_event`, filters by event type, optionally rewrites the commentary via any HA Conversation/LLM agent (`conversation.process`), and speaks it via `tts.speak` on your `media_player`.
 
 > 📸 **Screenshot Placeholder — Markdown Report Output**

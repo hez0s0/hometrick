@@ -1,0 +1,239 @@
+# ==============================================================================
+# 🏠 HOMETRICK — HOME DASHBOARD SHOWCASE (COMPACT MATCHDAY WIDGET IN CONTEXT)
+# ==============================================================================
+# Example "Living Room / Daily Home" Lovelace dashboard showing how HomeTrick's
+# compact Matchday HUD sits cleanly alongside everyday Home Assistant cards.
+#
+# Zero custom HACS frontend cards required (100% native HA cards).
+# Replace the placeholder home entities below (`weather.home`,
+# `light.living_room`, `climate.living_room`, `media_player.living_room_speaker`,
+# `automation.hometrick_matchday_radio`) with your own entities, or copy only
+# the "⚽ Hattrick" markdown card into your existing dashboard.
+# ==============================================================================
+
+title: Home Showcase
+views:
+  - title: Home
+    path: home
+    icon: mdi:home-variant
+    type: sections
+    max_columns: 3
+    badges: []
+    sections:
+
+      # ------------------------------------------------------------------------
+      # SECTION 1 (LEFT): Everyday Home Controls & Weather
+      # ------------------------------------------------------------------------
+      - type: grid
+        column_span: 1
+        cards:
+          - type: markdown
+            content: |
+              {%- set now_ts = now() -%}
+              <div style="text-align: center; padding: 6px 0;">
+                <div style="font-size: 42px; font-weight: 800; font-family: monospace; line-height: 1.05; color: var(--primary-text-color); letter-spacing: -1px;">
+                  {{ now_ts.strftime('%H:%M') }}
+                </div>
+                <div style="font-size: 13px; color: var(--secondary-text-color); margin-top: 4px; font-weight: 500;">
+                  {{ now_ts.strftime('%A, %d %B %Y') }}
+                </div>
+              </div>
+
+          - type: weather-forecast
+            entity: weather.home
+            forecast_type: daily
+            show_current: true
+            show_forecast: true
+
+          - type: heading
+            heading: Living Room
+            icon: mdi:sofa-outline
+
+          - type: tile
+            entity: light.living_room
+            name: Lights
+            features:
+              - type: light-brightness
+
+          - type: tile
+            entity: climate.living_room
+            name: Thermostat
+
+      # ------------------------------------------------------------------------
+      # SECTION 2 (CENTRE): Compact HomeTrick Matchday HUD & Quick Actions
+      # ------------------------------------------------------------------------
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Hattrick Matchday
+            icon: mdi:soccer
+
+          # Drop-in Compact HomeTrick HUD (copy this single card into any dashboard)
+          - type: markdown
+            visibility:
+              - condition: state
+                entity: sensor.hometrick_status
+                state_not: unavailable
+              - condition: state
+                entity: sensor.hometrick_status
+                state_not: unknown
+            content: |
+              {%- set s = 'sensor.hometrick_status' -%}
+              {%- set st = states(s) -%}
+              {%- set lv = state_attr(s, 'live') or {} -%}
+              {%- set nm = state_attr(s, 'next_match') or {} -%}
+              {%- set team = state_attr(s, 'team_name') or 'Hattrick' -%}
+              {%- set pos = state_attr(s, 'league_position') -%}
+              {%- set series = state_attr(s, 'series_name') -%}
+
+              {%- if st == 'LIVE' or lv.get('is_live') == true -%}
+                {%- set minute = lv.get('minute', 0) | int(0) -%}
+                {%- set pct = ([minute, 90] | min / 90 * 100) | round(0) | int -%}
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 6px; border-bottom: 1px solid var(--divider-color);">
+                  <tr>
+                    <td style="text-align: left; font-size: 11px; font-family: monospace; padding-bottom: 5px; color: #22c55e; font-weight: 800;">
+                      ● LIVE {{ minute }}'
+                    </td>
+                    <td style="text-align: right; font-size: 11px; font-family: monospace; padding-bottom: 5px; color: var(--secondary-text-color);">
+                      {{ series or '' }}{% if pos %} · #{{ pos }}{% endif %}
+                    </td>
+                  </tr>
+                </table>
+                <div style="text-align: center; background: var(--secondary-background-color); border-radius: 12px; border: 1px solid rgba(34, 197, 94, 0.35); padding: 10px 6px; margin-bottom: 6px;">
+                  <div style="font-size: 14px; color: var(--primary-text-color); font-weight: 700;">
+                    {{ lv.get('home_team', 'Home') }}
+                    <span style="font-family: monospace; font-size: 18px; font-weight: 900; color: #22c55e; padding: 0 6px;">{{ lv.get('home_goals', 0) }} - {{ lv.get('away_goals', 0) }}</span>
+                    {{ lv.get('away_team', 'Away') }}
+                  </div>
+                  <div style="margin: 7px 8px 2px 8px; background: var(--divider-color); border-radius: 999px; height: 4px; overflow: hidden;">
+                    <div style="width: {{ pct }}%; height: 100%; background: #22c55e; border-radius: 999px;"></div>
+                  </div>
+                  {%- if lv.get('last_event_text') %}
+                  <div style="font-size: 11px; color: #0ea5e9; margin-top: 6px;">
+                    {{ lv.get('last_event_text') }}
+                  </div>
+                  {%- endif %}
+                </div>
+
+              {%- elif nm and nm.get('opponent_name') -%}
+                {%- set lineup_ok = nm.get('lineup_set', false) -%}
+                {%- set hrs = nm.get('hours_until', 99) | float(99) -%}
+                {%- set lineup_col = '#22c55e' if lineup_ok else ('#ef4444' if hrs <= 12 else '#f59e0b') -%}
+                {%- set lineup_lbl = '✓ Lineup Set' if lineup_ok else ('⚠️ NO LINEUP (' ~ (hrs | round(0) | int) ~ 'h)' if hrs <= 12 else '● Lineup Pending') -%}
+                <table style="width: 100%; border-collapse: collapse;">
+                  <tr>
+                    <td style="padding: 4px 2px 2px 2px; text-align: left; font-size: 14px; font-weight: 700; color: var(--primary-text-color);">
+                      <span style="color: var(--secondary-text-color); font-weight: 500;">{{ 'vs' if nm.get('is_home', true) else '@' }}</span> {{ nm.get('opponent_name') }}
+                    </td>
+                    <td style="padding: 4px 2px 2px 2px; text-align: right; font-size: 12px; font-family: monospace; font-weight: 700; color: #0ea5e9;">
+                      {{ nm.get('kickoff_label', '') }}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding: 3px 2px; text-align: left; font-size: 11px; font-family: monospace; color: var(--secondary-text-color);">
+                      {{ ('#' ~ pos ~ ' in ' ~ series) if (pos and series) else team }}
+                    </td>
+                    <td style="padding: 3px 2px; text-align: right; font-size: 11px; font-family: monospace; font-weight: 800; color: {{ lineup_col }};">
+                      {{ lineup_lbl }}
+                    </td>
+                  </tr>
+                </table>
+
+              {%- else -%}
+                <div style="font-size: 13px; color: var(--primary-text-color); font-weight: 700;">
+                  ⚽ {{ team }}
+                  <span style="font-size: 11px; font-weight: 500; color: var(--secondary-text-color); margin-left: 6px;">{{ series or st }}</span>
+                </div>
+              {%- endif -%}
+
+          # Conditional Live Events Mini-Feed (appears only during LIVE matches)
+          - type: markdown
+            visibility:
+              - condition: state
+                entity: sensor.hometrick_status
+                state: LIVE
+            content: |
+              {%- set events = (state_attr('sensor.hometrick_status', 'live') or {}).get('events') or [] -%}
+              {%- if events -%}
+              <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+                {%- for ev in (events | reverse | list)[:4] -%}
+                {%- set ic = '⚽' if ev.type == 'GOAL' else ('🟨' if ev.type == 'CARD' else ('🩹' if ev.type == 'INJURY' else 'ℹ️')) -%}
+                <tr style="border-bottom: 1px solid var(--divider-color);">
+                  <td style="width: 28px; padding: 5px 2px; font-family: monospace; font-weight: 800; color: var(--secondary-text-color);">{{ ev.minute }}'</td>
+                  <td style="padding: 5px 2px; color: var(--primary-text-color);">{{ ic }} {{ ev.text }}</td>
+                </tr>
+                {%- endfor -%}
+              </table>
+              {%- endif -%}
+
+          - type: tile
+            entity: automation.hometrick_matchday_radio
+            name: Matchday Radio Commentary
+            icon: mdi:radio
+
+          - type: button
+            name: Export Reports
+            icon: mdi:file-document-arrow-right
+            show_state: false
+            tap_action:
+              action: call-service
+              service: hometrick.export_markdown
+
+      # ------------------------------------------------------------------------
+      # SECTION 3 (RIGHT): Club Snapshot & Media
+      # ------------------------------------------------------------------------
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Club Snapshot
+            icon: mdi:shield-outline
+
+          - type: markdown
+            content: |
+              {%- set s = 'sensor.hometrick_status' -%}
+              {%- set pos = state_attr(s, 'league_position') -%}
+              {%- set series = state_attr(s, 'series_name') or '-' -%}
+              {%- set cash = state_attr(s, 'cash_eur') -%}
+              {%- set weekly = state_attr(s, 'weekly_net_eur') -%}
+              {%- set w_val = weekly | float(0) if weekly is not none else 0 -%}
+              {%- set w_col = '#22c55e' if w_val >= 0 else '#ef4444' -%}
+              {%- set tr = state_attr(s, 'training') or {} -%}
+              <table style="width: 100%; border-collapse: collapse; text-align: center; background: var(--secondary-background-color); border-radius: 12px; border: 1px solid var(--divider-color);">
+                <tr style="border-bottom: 1px solid var(--divider-color);">
+                  <td style="width: 50%; padding: 8px 4px;">
+                    <div style="font-size: 10px; color: var(--secondary-text-color); font-weight: 700; text-transform: uppercase;">League</div>
+                    <div style="font-size: 13px; font-weight: 800; font-family: monospace; color: var(--primary-text-color); margin-top: 2px;">
+                      {{ ('#' ~ pos ~ ' · ' ~ series) if pos else series }}
+                    </div>
+                  </td>
+                  <td style="width: 50%; padding: 8px 4px; border-left: 1px solid var(--divider-color);">
+                    <div style="font-size: 10px; color: var(--secondary-text-color); font-weight: 700; text-transform: uppercase;">Training</div>
+                    <div style="font-size: 13px; font-weight: 800; color: #0ea5e9; margin-top: 2px;">
+                      {{ tr.get('type') or '-' }}{% if tr.get('intensity') is not none %} {{ tr.get('intensity') }}%{% endif %}
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="width: 50%; padding: 8px 4px;">
+                    <div style="font-size: 10px; color: var(--secondary-text-color); font-weight: 700; text-transform: uppercase;">Cash</div>
+                    <div style="font-size: 13px; font-weight: 800; font-family: monospace; color: var(--primary-text-color); margin-top: 2px;">
+                      {{ '{:,.0f}'.format(cash | float(0)) ~ ' €' if cash is not none else '-' }}
+                    </div>
+                  </td>
+                  <td style="width: 50%; padding: 8px 4px; border-left: 1px solid var(--divider-color);">
+                    <div style="font-size: 10px; color: var(--secondary-text-color); font-weight: 700; text-transform: uppercase;">Weekly Net</div>
+                    <div style="font-size: 13px; font-weight: 800; font-family: monospace; color: {{ w_col }}; margin-top: 2px;">
+                      {{ '{:+,.0f}'.format(w_val) ~ ' €' if weekly is not none else '-' }}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+
+          - type: heading
+            heading: Media
+            icon: mdi:speaker
+
+          - type: media-control
+            entity: media_player.living_room_speaker

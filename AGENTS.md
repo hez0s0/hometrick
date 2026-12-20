@@ -32,6 +32,8 @@ hometrick/
 │       ├── auth.py                  # CHPP OAuth 1.0a PIN-flow helpers (`get_auth_url`, `exchange_pin`, direct or proxy)
 │       ├── formatting.py            # Lookup tables, constants, and pure formatting/date helpers
 │       ├── client.py                # Shared `HattrickClient`, `ProxyCHPP`, status payload builder & re-exports
+│       ├── locales/                 # Flat UI/report strings for `i18n.py` (HA-free; used by CLI, dossiers, and tests)
+│       ├── translations/            # Home Assistant config/options flow localisation (required HA schema, mirrors `strings.json`)
 │       └── reports/                 # Dossier CHPP fetching (`fetch.py`) and Markdown renderers (`squad.py`, `scouting.py`, `series.py`)
 ├── proxy/                           # Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy (TypeScript + Web Crypto)
 ├── cli/

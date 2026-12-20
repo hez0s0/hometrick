@@ -95,6 +95,8 @@ Downstream automations (such as the Matchday Radio blueprint) subscribe directly
 
 Language resolution order: explicit override (`--lang` / `HATTRICK_LANG` / service `language`) > CHPP `User.language` (`id`, then name prefix) > `"en"`. Results are cached per `(lang, chpp_id)` on the client. If `xml_translations` fails, the static fallback is used silently so status updates and exports never break.
 
+`custom_components/hometrick/translations/` is separate from `locales/`: Home Assistant requires `translations/<lang>.json` (mirroring `strings.json`) with its strict config/options flow schema for the UI, whereas `locales/<lang>.json` holds flat report/dossier strings so `i18n.py`, the standalone CLI, and tests stay decoupled from Home Assistant.
+
 ## 5. Report Pipeline & CHPP Quirks
 
 `reports/fetch.py` handles all CHPP I/O and passes plain data into pure Markdown renderers (`squad.py`, `scouting.py`, `series.py`):

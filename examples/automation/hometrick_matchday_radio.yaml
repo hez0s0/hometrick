@@ -7,9 +7,8 @@ blueprint:
   domain: automation
   input:
     status_sensor:
-      name: HomeTrick Status Sensor
-      description: The sensor created by the HomeTrick integration.
-      default: sensor.hometrick_status
+      name: HomeTrick Match Status Sensor
+      description: Your club's Match Status sensor (sensor.<club>_match_status).
       selector:
         entity:
           domain: sensor
@@ -82,6 +81,7 @@ action:
             value_template: "{{ conversation_agent | default('') | length > 0 }}"
         sequence:
           - action: conversation.process
+            continue_on_error: true
             data:
               agent_id: "{{ conversation_agent }}"
               text: >-
@@ -97,7 +97,9 @@ action:
               entity_id: !input tts_entity
             data:
               media_player_entity_id: !input media_player
-              message: "{{ llm_reply.response.speech.plain.speech }}"
+              message: >-
+                {% set spoken = (llm_reply.get('response', {}).get('speech', {}).get('plain', {}).get('speech', '') if llm_reply is defined and llm_reply is mapping else '') | trim %}
+                {{ spoken if spoken | length > 0 else 'Minute ' ~ trigger.event.data.minute ~ '. ' ~ trigger.event.data.text }}
     default:
       - action: tts.speak
         target:

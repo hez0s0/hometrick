@@ -1,24 +1,29 @@
-"""Sensor platform exposing `sensor.hometrick_status` and `sensor.hometrick_reports`."""
+"""Sensor platform exposing HomeTrick club, match, economy, and report entities."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
-from homeassistant.components.sensor import SensorEntity  # type: ignore
+from homeassistant.components.sensor import (  # type: ignore
+    SensorDeviceClass,
+    SensorEntity,
+    SensorStateClass,
+)
 from homeassistant.config_entries import ConfigEntry  # type: ignore
 from homeassistant.core import HomeAssistant  # type: ignore
 from homeassistant.helpers.entity_platform import AddEntitiesCallback  # type: ignore
-from homeassistant.helpers.update_coordinator import CoordinatorEntity  # type: ignore
 
 from .const import (
     DOMAIN,
+    MATCH_STATUS_ATTRIBUTES,
+    MATCH_STATUS_OPTIONS,
+    MATCH_STATUS_UNRECORDED_ATTRIBUTES,
     REPORT_UNRECORDED_ATTRIBUTES,
-    REPORTS_SENSOR_ENTITY_ID,
-    SENSOR_ENTITY_ID,
     STATE_IDLE,
-    STATUS_ATTRIBUTES,
 )
 from .coordinator import HattrickDataUpdateCoordinator
+from .entity import HattrickEntity
 
 
 async def async_setup_entry(
@@ -30,33 +35,31 @@ async def async_setup_entry(
     coordinator: HattrickDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         [
-            HattrickStatusSensor(coordinator, entry),
+            HattrickMatchStatusSensor(coordinator, entry),
+            HattrickNextKickoffSensor(coordinator, entry),
+            HattrickCashSensor(coordinator, entry),
+            HattrickLeaguePositionSensor(coordinator, entry),
             HattrickReportsSensor(coordinator, entry),
         ]
     )
 
 
-class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], SensorEntity):
-    """Primary HomeTrick club & match status sensor (`sensor.hometrick_status`).
+class HattrickMatchStatusSensor(HattrickEntity, SensorEntity):
+    """Primary HomeTrick match status sensor with unrecorded dashboard payload blobs."""
 
-    Responsibilities:
-    - Expose the current match state (`LIVE`, `SCHEDULED`, `FINISHED`, `IDLE`).
-    - Project `STATUS_ATTRIBUTES` from coordinator data for the Lovelace dashboard.
-    """
-
-    _attr_name = "HomeTrick Status"
+    _attr_name = "Match Status"
     _attr_icon = "mdi:soccer"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = MATCH_STATUS_OPTIONS
+    _unrecorded_attributes = MATCH_STATUS_UNRECORDED_ATTRIBUTES
 
     def __init__(
         self,
         coordinator: HattrickDataUpdateCoordinator,
         entry: ConfigEntry,
     ) -> None:
-        """Bind the sensor to the coordinator with a stable unique ID and entity ID."""
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{entry.entry_id}_status"
-        # Pinned to match the Lovelace dashboard card contract.
-        self.entity_id = SENSOR_ENTITY_ID
+        """Initialise the match status sensor."""
+        super().__init__(coordinator, entry, "match_status")
 
     @property
     def native_value(self) -> str:
@@ -66,15 +69,110 @@ class HattrickStatusSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], Sen
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return the subset of coordinator fields exposed to the dashboard."""
+        """Return match, training, and league table fields for Lovelace cards."""
         data = self.coordinator.data or {}
-        return {key: data.get(key) for key in STATUS_ATTRIBUTES}
+        return {key: data.get(key) for key in MATCH_STATUS_ATTRIBUTES}
 
 
-class HattrickReportsSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], SensorEntity):
-    """Latest exported Markdown dossiers for Lovelace `markdown` cards (`sensor.hometrick_reports`)."""
+class HattrickNextKickoffSensor(HattrickEntity, SensorEntity):
+    """Timestamp sensor for the next scheduled match kickoff."""
 
-    _attr_name = "HomeTrick Reports"
+    _attr_name = "Next Kickoff"
+    _attr_icon = "mdi:calendar-clock"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+
+    def __init__(
+        self,
+        coordinator: HattrickDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialise the next kickoff timestamp sensor."""
+        super().__init__(coordinator, entry, "next_kickoff")
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return timezone-aware kickoff datetime, or None if no match is scheduled."""
+        next_match = (self.coordinator.data or {}).get("next_match")
+        if not isinstance(next_match, dict):
+            return None
+        raw_kickoff = next_match.get("kickoff")
+        if not raw_kickoff:
+            return None
+        try:
+            parsed = datetime.fromisoformat(str(raw_kickoff))
+        except ValueError:
+            return None
+        return parsed if parsed.tzinfo is not None else None
+
+
+class HattrickCashSensor(HattrickEntity, SensorEntity):
+    """Monetary sensor tracking club cash balance with expected cash and weekly net."""
+
+    _attr_name = "Cash"
+    _attr_icon = "mdi:cash-multiple"
+    _attr_device_class = SensorDeviceClass.MONETARY
+    _attr_state_class = SensorStateClass.TOTAL
+    _attr_native_unit_of_measurement = "EUR"
+
+    def __init__(
+        self,
+        coordinator: HattrickDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialise the club cash sensor."""
+        super().__init__(coordinator, entry, "cash")
+
+    @property
+    def native_value(self) -> int | float | None:
+        """Return current club cash balance in EUR."""
+        return (self.coordinator.data or {}).get("cash_eur")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return expected cash and weekly net balance in EUR."""
+        data = self.coordinator.data or {}
+        return {
+            "expected_cash_eur": data.get("expected_cash_eur"),
+            "weekly_net_eur": data.get("weekly_net_eur"),
+        }
+
+
+class HattrickLeaguePositionSensor(HattrickEntity, SensorEntity):
+    """Measurement sensor tracking league rank with club spirit, confidence, and fan mood."""
+
+    _attr_name = "League Position"
+    _attr_icon = "mdi:trophy"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self,
+        coordinator: HattrickDataUpdateCoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialise the league position sensor."""
+        super().__init__(coordinator, entry, "league_position")
+
+    @property
+    def native_value(self) -> int | None:
+        """Return current league table position."""
+        return (self.coordinator.data or {}).get("league_position")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return series name and club morale indicators."""
+        data = self.coordinator.data or {}
+        return {
+            "series_name": data.get("series_name"),
+            "team_spirit": data.get("team_spirit"),
+            "confidence": data.get("confidence"),
+            "fan_mood": data.get("fan_mood"),
+        }
+
+
+class HattrickReportsSensor(HattrickEntity, SensorEntity):
+    """Latest exported Markdown dossiers for Lovelace `markdown` cards."""
+
+    _attr_name = "Reports"
     _attr_icon = "mdi:file-document-outline"
     _unrecorded_attributes = REPORT_UNRECORDED_ATTRIBUTES
 
@@ -83,10 +181,8 @@ class HattrickReportsSensor(CoordinatorEntity[HattrickDataUpdateCoordinator], Se
         coordinator: HattrickDataUpdateCoordinator,
         entry: ConfigEntry,
     ) -> None:
-        """Bind the reports sensor to the coordinator with a stable unique ID and entity ID."""
-        super().__init__(coordinator)
-        self._attr_unique_id = f"{entry.entry_id}_reports"
-        self.entity_id = REPORTS_SENSOR_ENTITY_ID
+        """Initialise the reports sensor."""
+        super().__init__(coordinator, entry, "reports")
 
     @property
     def native_value(self) -> str | None:

@@ -78,6 +78,10 @@ def _build_ha_stubs() -> dict[str, ModuleType]:
     )
 
     helpers_mod = ModuleType("homeassistant.helpers")
+    device_registry_mod = _stub_module(
+        "homeassistant.helpers.device_registry",
+        DeviceInfo=lambda **kwargs: dict(kwargs),
+    )
     entity_platform_mod = _stub_module("homeassistant.helpers.entity_platform", AddEntitiesCallback=Any)
 
     class _UpdateFailed(Exception):
@@ -120,7 +124,28 @@ def _build_ha_stubs() -> dict[str, ModuleType]:
     class _SensorEntity:
         pass
 
-    sensor_mod = _stub_module("homeassistant.components.sensor", SensorEntity=_SensorEntity)
+    class _BinarySensorEntity:
+        pass
+
+    sensor_device_class = SimpleNamespace(
+        ENUM="enum",
+        TIMESTAMP="timestamp",
+        MONETARY="monetary",
+    )
+    sensor_state_class = SimpleNamespace(
+        TOTAL="total",
+        MEASUREMENT="measurement",
+    )
+    sensor_mod = _stub_module(
+        "homeassistant.components.sensor",
+        SensorEntity=_SensorEntity,
+        SensorDeviceClass=sensor_device_class,
+        SensorStateClass=sensor_state_class,
+    )
+    binary_sensor_mod = _stub_module(
+        "homeassistant.components.binary_sensor",
+        BinarySensorEntity=_BinarySensorEntity,
+    )
 
     return {
         "voluptuous": vol_mod,
@@ -129,10 +154,12 @@ def _build_ha_stubs() -> dict[str, ModuleType]:
         "homeassistant.data_entry_flow": data_entry_flow_mod,
         "homeassistant.config_entries": config_entries_mod,
         "homeassistant.helpers": helpers_mod,
+        "homeassistant.helpers.device_registry": device_registry_mod,
         "homeassistant.helpers.entity_platform": entity_platform_mod,
         "homeassistant.helpers.update_coordinator": uc_mod,
         "homeassistant.components": components_mod,
         "homeassistant.components.sensor": sensor_mod,
+        "homeassistant.components.binary_sensor": binary_sensor_mod,
     }
 
 
@@ -180,7 +207,9 @@ def ha_modules():
     saved = {name: sys.modules.get(name) for name in stubs}
     ha_targets = [
         "custom_components.hometrick.coordinator",
+        "custom_components.hometrick.entity",
         "custom_components.hometrick.sensor",
+        "custom_components.hometrick.binary_sensor",
         "custom_components.hometrick.config_flow",
     ]
     saved_targets = {name: sys.modules.get(name) for name in ha_targets}
@@ -189,12 +218,16 @@ def ha_modules():
         for name in ha_targets:
             sys.modules.pop(name, None)
         coordinator_mod = importlib.import_module("custom_components.hometrick.coordinator")
+        entity_mod = importlib.import_module("custom_components.hometrick.entity")
         sensor_mod = importlib.import_module("custom_components.hometrick.sensor")
+        binary_sensor_mod = importlib.import_module("custom_components.hometrick.binary_sensor")
         config_flow_mod = importlib.import_module("custom_components.hometrick.config_flow")
         init_mod = importlib.import_module("custom_components.hometrick")
         yield SimpleNamespace(
             coordinator=coordinator_mod,
+            entity=entity_mod,
             sensor=sensor_mod,
+            binary_sensor=binary_sensor_mod,
             config_flow=config_flow_mod,
             init=init_mod,
         )
@@ -438,31 +471,38 @@ def test_options_flow_toggles_auto_export(ha_modules):
     assert saved["data"] == {"auto_export_after_match": True}
 
 
-def test_sensor_entity_id_state_and_dashboard_attributes(ha_modules):
+def test_club_device_sensors_and_binary_sensor_states(ha_modules):
     hass = _FakeHass()
     client = MagicMock()
     coordinator = ha_modules.coordinator.HattrickDataUpdateCoordinator(
         hass, client, auto_export=True
     )
     coordinator.data = _status_payload(state="SCHEDULED")
-    entry = SimpleNamespace(entry_id="entry_1")
+    entry = SimpleNamespace(
+        entry_id="entry_1",
+        data={"team_id": 123456, "team_name": "My Team"},
+    )
 
-    sensor = ha_modules.sensor.HattrickStatusSensor(coordinator, entry)
+    match_status = ha_modules.sensor.HattrickMatchStatusSensor(coordinator, entry)
+    next_kickoff = ha_modules.sensor.HattrickNextKickoffSensor(coordinator, entry)
+    cash = ha_modules.sensor.HattrickCashSensor(coordinator, entry)
+    league_pos = ha_modules.sensor.HattrickLeaguePositionSensor(coordinator, entry)
+    lineup_set = ha_modules.binary_sensor.HattrickLineupSetBinarySensor(coordinator, entry)
 
-    assert sensor.entity_id == "sensor.hometrick_status"
-    assert sensor.native_value == "SCHEDULED"
-    attributes = sensor.extra_state_attributes
+    assert match_status._attr_has_entity_name is True
+    assert not hasattr(match_status, "entity_id")
+    assert match_status._attr_unique_id == "entry_1_match_status"
+    assert match_status._attr_device_info["identifiers"] == {("hometrick", "123456")}
+    assert match_status._attr_device_info["name"] == "My Team"
+    assert match_status._attr_device_class == "enum"
+    assert match_status._unrecorded_attributes == frozenset(
+        {"live", "next_match", "league_table", "training"}
+    )
+    assert match_status.native_value == "SCHEDULED"
+    attributes = match_status.extra_state_attributes
     assert set(attributes.keys()) == {
         "team_name",
         "team_id",
-        "league_position",
-        "series_name",
-        "cash_eur",
-        "expected_cash_eur",
-        "weekly_net_eur",
-        "fan_mood",
-        "team_spirit",
-        "confidence",
         "training",
         "league_table",
         "next_match",
@@ -470,13 +510,36 @@ def test_sensor_entity_id_state_and_dashboard_attributes(ha_modules):
         "last_updated",
     }
     assert attributes["team_name"] == "My Team"
-    assert attributes["expected_cash_eur"] == 1100000
-    assert attributes["weekly_net_eur"] == -150000
     assert attributes["training"]["type"] == "Scoring"
     assert attributes["league_table"][0]["points"] == 18
     assert attributes["next_match"]["opponent_name"] == "FC Opponent"
-    assert attributes["next_match"]["lineup_set"] is False
     assert attributes["live"]["is_live"] is False
+
+    assert next_kickoff._attr_device_class == "timestamp"
+    assert next_kickoff.native_value.isoformat() == "2026-11-14T20:00:00+01:00"
+
+    assert cash._attr_device_class == "monetary"
+    assert cash._attr_state_class == "total"
+    assert cash._attr_native_unit_of_measurement == "EUR"
+    assert cash.native_value == 1250000
+    assert cash.extra_state_attributes == {
+        "expected_cash_eur": 1100000,
+        "weekly_net_eur": -150000,
+    }
+
+    assert league_pos._attr_state_class == "measurement"
+    assert league_pos.native_value == 1
+    assert league_pos.extra_state_attributes == {
+        "series_name": "V.123",
+        "team_spirit": "9 (Cloud Nine)",
+        "confidence": "6 (Strong)",
+        "fan_mood": "Delirious",
+    }
+
+    assert lineup_set._attr_unique_id == "entry_1_lineup_set"
+    assert lineup_set.is_on is False
+    coordinator.data["next_match"]["lineup_set"] = True
+    assert lineup_set.is_on is True
 
 
 def test_config_flow_oauth_pin_and_entry_creation(ha_modules, monkeypatch):
@@ -551,7 +614,7 @@ def test_async_setup_entry_registers_export_service_and_unloads(ha_modules):
         client_inst.fetch_status.return_value = _status_payload(state="SCHEDULED")
 
         assert asyncio.run(ha_modules.init.async_setup_entry(hass, entry)) is True
-        assert hass.forwarded_platforms == ["sensor"]
+        assert hass.forwarded_platforms == ["sensor", "binary_sensor"]
         assert hass.services.has_service("hometrick", "export_markdown")
 
         handler = hass._services[("hometrick", "export_markdown")]
@@ -701,21 +764,33 @@ def test_sensor_setup_entry_and_none_data_fallback(ha_modules):
     coord = ha_modules.coordinator.HattrickDataUpdateCoordinator(hass, MagicMock())
     coord.data = None
     hass.data["hometrick"] = {"entry_1": coord}
+    entry = SimpleNamespace(entry_id="entry_1", data={"team_id": 123, "team_name": "My Team"})
 
-    added: list[Any] = []
-    asyncio.run(ha_modules.sensor.async_setup_entry(hass, SimpleNamespace(entry_id="entry_1"), added.extend))
+    added_sensors: list[Any] = []
+    asyncio.run(ha_modules.sensor.async_setup_entry(hass, entry, added_sensors.extend))
+    added_binary: list[Any] = []
+    asyncio.run(ha_modules.binary_sensor.async_setup_entry(hass, entry, added_binary.extend))
 
-    assert len(added) == 2
-    assert added[0].entity_id == "sensor.hometrick_status"
-    assert added[0].native_value == "IDLE"
-    assert all(v is None for v in added[0].extra_state_attributes.values())
-    assert added[1].entity_id == "sensor.hometrick_reports"
-    assert added[1].native_value is None
-    assert added[1].extra_state_attributes == {
+    assert len(added_sensors) == 5
+    assert added_sensors[0]._attr_unique_id == "entry_1_match_status"
+    assert added_sensors[0].native_value == "IDLE"
+    assert all(v is None for v in added_sensors[0].extra_state_attributes.values())
+    assert added_sensors[1]._attr_unique_id == "entry_1_next_kickoff"
+    assert added_sensors[1].native_value is None
+    assert added_sensors[2]._attr_unique_id == "entry_1_cash"
+    assert added_sensors[2].native_value is None
+    assert added_sensors[3]._attr_unique_id == "entry_1_league_position"
+    assert added_sensors[3].native_value is None
+    assert added_sensors[4]._attr_unique_id == "entry_1_reports"
+    assert added_sensors[4].native_value is None
+    assert added_sensors[4].extra_state_attributes == {
         "squad_md": None,
         "scouting_md": None,
         "series_md": None,
     }
+    assert len(added_binary) == 1
+    assert added_binary[0]._attr_unique_id == "entry_1_lineup_set"
+    assert added_binary[0].is_on is None
 
 
 def test_config_flow_proxy_mode_skips_consumer_keys_and_omits_secrets(ha_modules, monkeypatch):
@@ -843,7 +918,8 @@ def test_reports_sensor_loads_disk_and_updates_on_export(ha_modules, tmp_path):
 
     asyncio.run(coordinator.async_load_reports())
 
-    assert reports_sensor.entity_id == "sensor.hometrick_reports"
+    assert reports_sensor._attr_unique_id == "entry_reports_reports"
+    assert not hasattr(reports_sensor, "entity_id")
     assert reports_sensor._unrecorded_attributes == frozenset({"squad_md", "scouting_md", "series_md"})
     assert reports_sensor.native_value == "2026-04-01T10:00:00+02:00"
     assert reports_sensor.extra_state_attributes["squad_md"] == "# Squad\n\nBody"

@@ -14,7 +14,7 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 ## ✨ Features
 
-- **Smart Match Polling (`sensor.hometrick_status`)** — Polls every **6 hours** when idle (1h within 6h of kickoff if lineup is unset), wakes automatically at `kickoff - 5m`, and switches to **60s–5m event-aware polling** (`xml_live` only, sleeping to `next_event_minute`) during live matches.
+- **Smart Match Polling (`sensor.<club>_match_status`)** — Polls every **6 hours** when idle (1h within 6h of kickoff if lineup is unset), wakes automatically at `kickoff - 5m`, and switches to **60s–5m event-aware polling** (`xml_live` only, sleeping to `next_event_minute`) during live matches.
 - **Live Match Events (`hometrick_match_event`)** — Fires `GOAL`, `CARD`, `INJURY`, and `INFO` events for Home Assistant automations and notifications.
 - **Matchday Radio Blueprint** — Included TTS + optional LLM commentary blueprint that announces live match events on your media players.
 - **Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and optional `03_series_and_strategy.md` on demand via `hometrick.export_markdown` / CLI, or optionally after matches (`LIVE -> FINISHED`, opt-in in integration options) with finished-match caching.
@@ -48,10 +48,16 @@ HomeTrick uses a strictly read-only OAuth 1.0a flow via its stateless signing pr
 
 ## 🧩 Entities, Events & Services
 
+Each configured team creates a Club device (`<team_name>`) with native Home Assistant entities:
+
 | Type | Name | Description |
 | :--- | :--- | :--- |
-| **Sensor** | `sensor.hometrick_status` | Current match state, kickoff times, live score, and club status attributes. |
-| **Sensor** | `sensor.hometrick_reports` | Latest exported Markdown dossiers (`squad_md`, `scouting_md`, `series_md`, excluded from Recorder) for Lovelace `markdown` cards. |
+| **Sensor** | `sensor.<club>_match_status` | Match state (`IDLE`, `SCHEDULED`, `LIVE`, `FINISHED`) plus unrecorded `live`, `next_match`, `league_table`, and `training` attributes. |
+| **Sensor** | `sensor.<club>_next_kickoff` | Next scheduled match kickoff (`timestamp`) for native countdowns and time triggers. |
+| **Binary Sensor** | `binary_sensor.<club>_lineup_set` | `on` when match orders are submitted for the next fixture, `off` when missing. |
+| **Sensor** | `sensor.<club>_cash` | Club cash balance in `EUR` (`monetary`, `total`) with `expected_cash_eur` and `weekly_net_eur` attributes. |
+| **Sensor** | `sensor.<club>_league_position` | Current league table rank (`measurement`) with `series_name`, `team_spirit`, `confidence`, and `fan_mood` attributes. |
+| **Sensor** | `sensor.<club>_reports` | Latest exported Markdown dossiers (`squad_md`, `scouting_md`, `series_md`, excluded from Recorder) for Lovelace `markdown` cards. |
 | **Event** | `hometrick_match_event` | Fired during live matches with `GOAL`, `CARD`, `INJURY`, or `INFO` payloads. |
 | **Service** | `hometrick.export_markdown` | Generates Markdown squad, scouting, and optional series reports on demand (supports `language` override). |
 

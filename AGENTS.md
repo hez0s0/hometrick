@@ -2,7 +2,7 @@
 
 This repository contains a pure **Python 3.12+** **HACS Custom Integration** and standalone **CLI Markdown Exporter** connecting to the **Hattrick CHPP API** (OAuth 1.0a via `pychpp`) to:
 1. **Generate AI-Ready Markdown Dossiers** (squad skills, training progression, economy, and opponent tactical scouting) for LLM analysis.
-2. **Run Natively Inside Home Assistant** via `custom_components/hometrick/` (`DataUpdateCoordinator` exposing `sensor.hometrick_status` with dynamic 6h idle / smart kickoff wakeup / 60s–5m event-aware `xml_live`-only live match polling — zero extra containers).
+2. **Run Natively Inside Home Assistant** via `custom_components/hometrick/` (`DataUpdateCoordinator` exposing Club device entities — `match_status`, `next_kickoff`, `lineup_set`, `cash`, `league_position`, `reports` — with dynamic 6h idle / smart kickoff wakeup / 60s–5m event-aware `xml_live`-only live match polling — zero extra containers).
 
 ---
 
@@ -14,7 +14,7 @@ This repository contains a pure **Python 3.12+** **HACS Custom Integration** and
 | **Timezone** | Home Assistant local timezone (`zoneinfo`, e.g., `Europe/Amsterdam`) | All match kickoffs & timers normalised to local time |
 | **HA Deployment Path** | `<ha-config>/custom_components/hometrick/` | Installed via HACS or copied manually, then restart Home Assistant |
 | **Secrets Policy** | Stored securely outside git | HA stores OAuth tokens in `.storage/core.config_entries` (no consumer secrets in proxy mode); PC CLI loads `.env`; proxy holds consumer secrets in Scaleway Function Secrets |
-| **Dashboard UI** | Lovelace dashboard (`examples/dashboards/hometrick_dashboard.yaml`) | Consumes `sensor.hometrick_status` attributes directly |
+| **Dashboard UI** | Lovelace dashboard (`examples/dashboards/hometrick_dashboard.yaml`) | Consumes Club device entities (`sensor.<club>_*`, `binary_sensor.<club>_lineup_set`) |
 
 ---
 
@@ -31,7 +31,7 @@ hometrick/
 │       ├── __init__.py              # HA-free top-level or guarded HA imports so CLI can import client.py cleanly
 │       ├── auth.py                  # CHPP OAuth 1.0a PIN-flow helpers (`get_auth_url`, `exchange_pin`, direct or proxy)
 │       ├── formatting.py            # Lookup tables, constants, and pure formatting/date helpers
-│       ├── client.py                # Shared `HattrickClient`, `ProxyCHPP`, `sensor.hometrick_status` state builder & re-exports
+│       ├── client.py                # Shared `HattrickClient`, `ProxyCHPP`, status payload builder & re-exports
 │       └── reports/                 # Dossier CHPP fetching (`fetch.py`) and Markdown renderers (`squad.py`, `scouting.py`, `series.py`)
 ├── proxy/                           # Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy (TypeScript + Web Crypto)
 ├── cli/

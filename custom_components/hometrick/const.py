@@ -7,9 +7,8 @@ import json
 from pathlib import Path
 
 DOMAIN = "hometrick"
-PLATFORMS = ["sensor"]
-SENSOR_ENTITY_ID = "sensor.hometrick_status"
-REPORTS_SENSOR_ENTITY_ID = "sensor.hometrick_reports"
+PLATFORMS = ["sensor", "binary_sensor"]
+MATCH_STATUS_UNRECORDED_ATTRIBUTES = frozenset({"live", "next_match", "league_table", "training"})
 REPORT_UNRECORDED_ATTRIBUTES = frozenset({"squad_md", "scouting_md", "series_md"})
 
 
@@ -106,17 +105,11 @@ EVENT_MATCH_EVENT = "hometrick_match_event"
 SERVICE_EXPORT_MARKDOWN = "export_markdown"
 DEFAULT_EXPORT_SUBDIR = ("exports", "hometrick")
 
-STATUS_ATTRIBUTES = (
+MATCH_STATUS_OPTIONS = [STATE_IDLE, STATE_SCHEDULED, STATE_LIVE, STATE_FINISHED]
+
+MATCH_STATUS_ATTRIBUTES = (
     "team_name",
     "team_id",
-    "league_position",
-    "series_name",
-    "cash_eur",
-    "expected_cash_eur",
-    "weekly_net_eur",
-    "fan_mood",
-    "team_spirit",
-    "confidence",
     "training",
     "league_table",
     "next_match",

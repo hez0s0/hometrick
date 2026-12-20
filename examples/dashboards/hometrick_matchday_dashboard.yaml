@@ -6,21 +6,14 @@
 #
 # Install:
 #   HA -> Settings -> Dashboards -> Add Dashboard -> Edit -> Raw configuration editor
-#   Paste this entire file and click Save.
+#   Replace `my_club` with your Hattrick team's HA slug (e.g. `alkmaar_rovers`),
+#   paste this entire file, and click Save.
 #
-# Tip — Preview LIVE mode anytime (Developer Tools -> States -> sensor.hometrick_status):
+# Tip — Preview LIVE mode anytime (Developer Tools -> States -> sensor.my_club_match_status):
 #   State: LIVE
 #   Attributes:
 #     team_name: "Alkmaar Rovers"
 #     team_id: 123456
-#     series_name: "IV.42"
-#     league_position: 2
-#     cash_eur: 1450000
-#     expected_cash_eur: 1520000
-#     weekly_net_eur: 68500
-#     fan_mood: "Dancing in the streets"
-#     team_spirit: "Content"
-#     confidence: "Strong"
 #     training: { type: "Playmaking", type_id: 8, intensity: 100, stamina_part: 15 }
 #     next_match: { match_id: 7654321, kickoff_label: "Sat 19:00", opponent_name: "Utrecht United", is_home: true, lineup_set: true, hours_until: 0.0 }
 #     live:
@@ -70,13 +63,15 @@ views:
             grid_options:
               columns: full
             content: |
-              {%- set s = 'sensor.hometrick_status' -%}
-              {%- set st = states(s) -%}
-              {%- set team = state_attr(s, 'team_name') or 'Hattrick Club' -%}
-              {%- set series = state_attr(s, 'series_name') or '' -%}
-              {%- set pos = state_attr(s, 'league_position') -%}
-              {%- set lv = state_attr(s, 'live') or {} -%}
-              {%- set nm = state_attr(s, 'next_match') or {} -%}
+              {%- set ms = 'sensor.my_club_match_status' -%}
+              {%- set pos_e = 'sensor.my_club_league_position' -%}
+              {%- set st = states(ms) -%}
+              {%- set team = state_attr(ms, 'team_name') or 'Hattrick Club' -%}
+              {%- set series = state_attr(pos_e, 'series_name') or '' -%}
+              {%- set pos_raw = states(pos_e) -%}
+              {%- set pos = pos_raw if pos_raw not in ['unknown', 'unavailable'] else none -%}
+              {%- set lv = state_attr(ms, 'live') or {} -%}
+              {%- set nm = state_attr(ms, 'next_match') or {} -%}
 
               {%- if st == 'LIVE' or lv.get('is_live') == true -%}
                 {%- set minute = lv.get('minute', 0) | int(0) -%}
@@ -162,7 +157,7 @@ views:
                 </div>
 
               {%- elif nm and nm.get('opponent_name') -%}
-                {%- set lineup_ok = nm.get('lineup_set', false) -%}
+                {%- set lineup_ok = is_state('binary_sensor.my_club_lineup_set', 'on') -%}
                 {%- set hrs = nm.get('hours_until', 99) | float(99) -%}
                 {%- set venue = 'HOME' if nm.get('is_home', true) else 'AWAY' -%}
                 {%- set badge_color = '#22c55e' if lineup_ok else ('#ef4444' if hrs <= 12 else '#f59e0b') -%}
@@ -219,10 +214,10 @@ views:
               - condition: or
                 conditions:
                   - condition: state
-                    entity: sensor.hometrick_status
+                    entity: sensor.my_club_match_status
                     state: LIVE
                   - condition: state
-                    entity: sensor.hometrick_status
+                    entity: sensor.my_club_match_status
                     state: FINISHED
 
           - type: markdown
@@ -230,13 +225,13 @@ views:
               - condition: or
                 conditions:
                   - condition: state
-                    entity: sensor.hometrick_status
+                    entity: sensor.my_club_match_status
                     state: LIVE
                   - condition: state
-                    entity: sensor.hometrick_status
+                    entity: sensor.my_club_match_status
                     state: FINISHED
             content: |
-              {%- set lv = state_attr('sensor.hometrick_status', 'live') or {} -%}
+              {%- set lv = state_attr('sensor.my_club_match_status', 'live') or {} -%}
               {%- set events = lv.get('events') or [] -%}
               {%- if events -%}
               <table style="width: 100%; border-collapse: collapse;">
@@ -268,15 +263,17 @@ views:
 
           - type: markdown
             content: |
-              {%- set s = 'sensor.hometrick_status' -%}
-              {%- set cash = state_attr(s, 'cash_eur') -%}
-              {%- set expected = state_attr(s, 'expected_cash_eur') -%}
-              {%- set weekly = state_attr(s, 'weekly_net_eur') -%}
+              {%- set cash_e = 'sensor.my_club_cash' -%}
+              {%- set pos_e = 'sensor.my_club_league_position' -%}
+              {%- set cash_raw = states(cash_e) -%}
+              {%- set cash = cash_raw if cash_raw not in ['unknown', 'unavailable'] else none -%}
+              {%- set expected = state_attr(cash_e, 'expected_cash_eur') -%}
+              {%- set weekly = state_attr(cash_e, 'weekly_net_eur') -%}
               {%- set w_val = weekly | float(0) if weekly is not none else 0 -%}
               {%- set w_col = '#22c55e' if w_val >= 0 else '#ef4444' -%}
-              {%- set spirit = state_attr(s, 'team_spirit') or '-' -%}
-              {%- set conf = state_attr(s, 'confidence') or '-' -%}
-              {%- set mood = state_attr(s, 'fan_mood') or '-' -%}
+              {%- set spirit = state_attr(pos_e, 'team_spirit') or '-' -%}
+              {%- set conf = state_attr(pos_e, 'confidence') or '-' -%}
+              {%- set mood = state_attr(pos_e, 'fan_mood') or '-' -%}
 
               <table style="width: 100%; border-collapse: collapse; text-align: center; background: var(--secondary-background-color); border-radius: 12px; border: 1px solid var(--divider-color); margin-bottom: 10px;">
                 <tr>
@@ -328,7 +325,7 @@ views:
 
           - type: markdown
             content: |
-              {%- set tr = state_attr('sensor.hometrick_status', 'training') or {} -%}
+              {%- set tr = state_attr('sensor.my_club_match_status', 'training') or {} -%}
               {%- set focus = tr.get('type') -%}
               {%- set intensity = tr.get('intensity', 0) | int(0) -%}
               {%- set stamina = tr.get('stamina_part', 0) | int(0) -%}
@@ -385,12 +382,12 @@ views:
 
           - type: markdown
             content: |
-              {%- set s = 'sensor.hometrick_status' -%}
-              {%- set updated = state_attr(s, 'last_updated') or '-' -%}
-              {%- set team_id = state_attr(s, 'team_id') or '-' -%}
+              {%- set ms = 'sensor.my_club_match_status' -%}
+              {%- set updated = state_attr(ms, 'last_updated') or '-' -%}
+              {%- set team_id = state_attr(ms, 'team_id') or '-' -%}
               <table style="width: 100%; border-collapse: collapse; font-size: 11px; font-family: monospace; color: var(--secondary-text-color);">
                 <tr>
-                  <td style="text-align: left;">State: <strong style="color: var(--primary-text-color);">{{ states(s) }}</strong></td>
+                  <td style="text-align: left;">State: <strong style="color: var(--primary-text-color);">{{ states(ms) }}</strong></td>
                   <td style="text-align: right;">Team #{{ team_id }}</td>
                 </tr>
                 <tr>
@@ -410,9 +407,9 @@ views:
 
           - type: markdown
             content: |
-              {%- set s = 'sensor.hometrick_status' -%}
-              {%- set my_id = state_attr(s, 'team_id') -%}
-              {%- set table = state_attr(s, 'league_table') or [] -%}
+              {%- set ms = 'sensor.my_club_match_status' -%}
+              {%- set my_id = state_attr(ms, 'team_id') -%}
+              {%- set table = state_attr(ms, 'league_table') or [] -%}
               {%- if table -%}
               <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
                 <tr style="border-bottom: 1px solid var(--divider-color); color: var(--secondary-text-color); font-size: 10px; text-transform: uppercase;">

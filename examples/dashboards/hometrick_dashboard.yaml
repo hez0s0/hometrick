@@ -1,3 +1,4 @@
+# Replace `my_club` with your Hattrick team's Home Assistant slug (e.g. `alkmaar_rovers`).
 title: HomeTrick
 views:
   - title: Matchday & Club
@@ -7,25 +8,27 @@ views:
       - type: markdown
         title: Club, Economy & Training
         content: |
-          {% set s = 'sensor.hometrick_status' -%}
-          {% set state = states(s) -%}
-          {% set team = state_attr(s, 'team_name') or 'Hattrick Club' -%}
-          {% set team_id = state_attr(s, 'team_id') -%}
-          {% set series = state_attr(s, 'series_name') or '-' -%}
-          {% set pos = state_attr(s, 'league_position') -%}
-          {% set cash = state_attr(s, 'cash_eur') -%}
-          {% set expected = state_attr(s, 'expected_cash_eur') -%}
-          {% set weekly = state_attr(s, 'weekly_net_eur') -%}
-          {% set mood = state_attr(s, 'fan_mood') or '-' -%}
-          {% set spirit = state_attr(s, 'team_spirit') or '-' -%}
-          {% set conf = state_attr(s, 'confidence') or '-' -%}
-          {% set tr = state_attr(s, 'training') or {} -%}
+          {% set ms = 'sensor.my_club_match_status' -%}
+          {% set cash_e = 'sensor.my_club_cash' -%}
+          {% set pos_e = 'sensor.my_club_league_position' -%}
+          {% set state = states(ms) -%}
+          {% set team = state_attr(ms, 'team_name') or 'Hattrick Club' -%}
+          {% set team_id = state_attr(ms, 'team_id') -%}
+          {% set series = state_attr(pos_e, 'series_name') or '-' -%}
+          {% set pos = states(pos_e) -%}
+          {% set cash = states(cash_e) -%}
+          {% set expected = state_attr(cash_e, 'expected_cash_eur') -%}
+          {% set weekly = state_attr(cash_e, 'weekly_net_eur') -%}
+          {% set mood = state_attr(pos_e, 'fan_mood') or '-' -%}
+          {% set spirit = state_attr(pos_e, 'team_spirit') or '-' -%}
+          {% set conf = state_attr(pos_e, 'confidence') or '-' -%}
+          {% set tr = state_attr(ms, 'training') or {} -%}
           ### {{ team }}{% if team_id %} (`#{{ team_id }}`){% endif %} — `{{ state }}`
-          **League:** {{ series }}{% if pos %} · **Position:** `#{{ pos }}`{% endif %}
+          **League:** {{ series }}{% if pos not in ['unknown', 'unavailable'] %} · **Position:** `#{{ pos }}`{% endif %}
 
           | Finances | Amount |
           | :--- | ---: |
-          | Cash | {{ '{:,.0f}'.format(cash | float(0)) if cash is not none else '-' }} € |
+          | Cash | {{ '{:,.0f}'.format(cash | float(0)) ~ ' €' if cash not in ['unknown', 'unavailable'] else '-' }} |
           | Expected Cash | {{ '{:,.0f}'.format(expected | float(0)) ~ ' €' if expected is not none else '-' }} |
           | Weekly Net | {{ '{:+,.0f}'.format(weekly | float(0)) ~ ' €' if weekly is not none else '-' }} |
 
@@ -46,13 +49,13 @@ views:
       - type: conditional
         conditions:
           - condition: state
-            entity: sensor.hometrick_status
+            entity: sensor.my_club_match_status
             state: LIVE
         card:
           type: markdown
           title: Live Match
           content: |
-            {% set live = state_attr('sensor.hometrick_status', 'live') or {} -%}
+            {% set live = state_attr('sensor.my_club_match_status', 'live') or {} -%}
             {% set events = live.get('events') or [] -%}
             ## {{ live.get('home_team', 'Home') }} {{ live.get('home_goals', 0) }} - {{ live.get('away_goals', 0) }} {{ live.get('away_team', 'Away') }}
             **Minute {{ live.get('minute', 0) }}'**{% if live.get('match_id') %} · Match `#{{ live.get('match_id') }}`{% endif %}
@@ -72,7 +75,8 @@ views:
       - type: markdown
         title: Next Match
         content: |
-          {% set nm = state_attr('sensor.hometrick_status', 'next_match') -%}
+          {% set nm = state_attr('sensor.my_club_match_status', 'next_match') -%}
+          {% set lineup_ok = is_state('binary_sensor.my_club_lineup_set', 'on') -%}
           {% if nm -%}
           {% set venue = 'Home' if nm.get('is_home') else 'Away' -%}
           ### vs {{ nm.get('opponent_name', 'TBD') }} ({{ venue }})
@@ -81,7 +85,7 @@ views:
           | :--- | :--- |
           | Kickoff | {{ nm.get('kickoff_label', '-') }} (in **{{ nm.get('hours_until', 0) }}h**) |
           | Kickoff (ISO) | `{{ nm.get('kickoff', '-') }}` |
-          | Lineup | {{ 'Set' if nm.get('lineup_set') else '**NOT SET — submit orders!**' }} |
+          | Lineup | {{ 'Set' if lineup_ok else '**NOT SET — submit orders!**' }} |
           | Match ID | `#{{ nm.get('match_id', '-') }}` |
           {% else -%}
           No upcoming match scheduled.
@@ -90,13 +94,13 @@ views:
       - type: conditional
         conditions:
           - condition: state
-            entity: sensor.hometrick_status
+            entity: sensor.my_club_match_status
             state: FINISHED
         card:
           type: markdown
           title: Last Match Result
           content: |
-            {% set live = state_attr('sensor.hometrick_status', 'live') or {} -%}
+            {% set live = state_attr('sensor.my_club_match_status', 'live') or {} -%}
             {% set events = live.get('events') or [] -%}
             ### {{ live.get('home_team', 'Home') }} {{ live.get('home_goals', 0) }} - {{ live.get('away_goals', 0) }} {{ live.get('away_team', 'Away') }}
             {% if live.get('match_id') %}Match `#{{ live.get('match_id') }}`{% endif %}
@@ -116,9 +120,9 @@ views:
       - type: markdown
         title: League Standings
         content: |
-          {% set s = 'sensor.hometrick_status' -%}
-          {% set my_id = state_attr(s, 'team_id') -%}
-          {% set table = state_attr(s, 'league_table') or [] -%}
+          {% set ms = 'sensor.my_club_match_status' -%}
+          {% set my_id = state_attr(ms, 'team_id') -%}
+          {% set table = state_attr(ms, 'league_table') or [] -%}
           {% if table -%}
           | # | Team | P | GF | GA | GD | Pts |
           | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -132,18 +136,20 @@ views:
           {% endif %}
 
       - type: entities
-        title: Integration & Reports
+        title: Club Entities & Reports
         entities:
-          - entity: sensor.hometrick_status
-            name: HomeTrick Status
-          - type: attribute
-            entity: sensor.hometrick_status
-            attribute: team_id
-            name: Team ID
-          - type: attribute
-            entity: sensor.hometrick_status
-            attribute: last_updated
-            name: Last Sync
+          - entity: sensor.my_club_match_status
+            name: Match Status
+          - entity: sensor.my_club_next_kickoff
+            name: Next Kickoff
+          - entity: binary_sensor.my_club_lineup_set
+            name: Lineup Set
+          - entity: sensor.my_club_cash
+            name: Cash
+          - entity: sensor.my_club_league_position
+            name: League Position
+          - entity: sensor.my_club_reports
+            name: Last Report Export
           - type: call-service
             name: Export Markdown Dossiers
             icon: mdi:file-document-arrow-right
@@ -157,14 +163,14 @@ views:
       - type: markdown
         title: Next Match Scouting
         content: |
-          {{ state_attr('sensor.hometrick_reports', 'scouting_md') or 'No scouting report exported yet. Run `hometrick.export_markdown` from the Matchday & Club view.' }}
+          {{ state_attr('sensor.my_club_reports', 'scouting_md') or 'No scouting report exported yet. Run `hometrick.export_markdown` from the Matchday & Club view.' }}
 
       - type: markdown
         title: Squad & Training
         content: |
-          {{ state_attr('sensor.hometrick_reports', 'squad_md') or 'No squad report exported yet. Run `hometrick.export_markdown` from the Matchday & Club view.' }}
+          {{ state_attr('sensor.my_club_reports', 'squad_md') or 'No squad report exported yet. Run `hometrick.export_markdown` from the Matchday & Club view.' }}
 
       - type: markdown
         title: Series & Strategy
         content: |
-          {{ state_attr('sensor.hometrick_reports', 'series_md') or 'No series report found (`03_series_and_strategy.md`).' }}
+          {{ state_attr('sensor.my_club_reports', 'series_md') or 'No series report found (`03_series_and_strategy.md`).' }}

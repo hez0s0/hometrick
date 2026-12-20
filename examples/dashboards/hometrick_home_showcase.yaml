@@ -5,8 +5,9 @@
 # compact Matchday HUD sits cleanly alongside everyday Home Assistant cards.
 #
 # Zero custom HACS frontend cards required (100% native HA cards).
-# Replace the placeholder home entities below (`weather.home`,
-# `light.living_room`, `climate.living_room`, `media_player.living_room_speaker`,
+# Replace `my_club` with your Hattrick team's Home Assistant slug (e.g. `alkmaar_rovers`),
+# and replace the placeholder home entities (`weather.home`, `light.living_room`,
+# `climate.living_room`, `media_player.living_room_speaker`,
 # `automation.hometrick_matchday_radio`) with your own entities, or copy only
 # the "⚽ Hattrick" markdown card into your existing dashboard.
 # ==============================================================================
@@ -73,19 +74,21 @@ views:
           - type: markdown
             visibility:
               - condition: state
-                entity: sensor.hometrick_status
+                entity: sensor.my_club_match_status
                 state_not: unavailable
               - condition: state
-                entity: sensor.hometrick_status
+                entity: sensor.my_club_match_status
                 state_not: unknown
             content: |
-              {%- set s = 'sensor.hometrick_status' -%}
-              {%- set st = states(s) -%}
-              {%- set lv = state_attr(s, 'live') or {} -%}
-              {%- set nm = state_attr(s, 'next_match') or {} -%}
-              {%- set team = state_attr(s, 'team_name') or 'Hattrick' -%}
-              {%- set pos = state_attr(s, 'league_position') -%}
-              {%- set series = state_attr(s, 'series_name') -%}
+              {%- set ms = 'sensor.my_club_match_status' -%}
+              {%- set pos_e = 'sensor.my_club_league_position' -%}
+              {%- set st = states(ms) -%}
+              {%- set lv = state_attr(ms, 'live') or {} -%}
+              {%- set nm = state_attr(ms, 'next_match') or {} -%}
+              {%- set team = state_attr(ms, 'team_name') or 'Hattrick' -%}
+              {%- set pos_raw = states(pos_e) -%}
+              {%- set pos = pos_raw if pos_raw not in ['unknown', 'unavailable'] else none -%}
+              {%- set series = state_attr(pos_e, 'series_name') -%}
 
               {%- if st == 'LIVE' or lv.get('is_live') == true -%}
                 {%- set minute = lv.get('minute', 0) | int(0) -%}
@@ -117,7 +120,7 @@ views:
                 </div>
 
               {%- elif nm and nm.get('opponent_name') -%}
-                {%- set lineup_ok = nm.get('lineup_set', false) -%}
+                {%- set lineup_ok = is_state('binary_sensor.my_club_lineup_set', 'on') -%}
                 {%- set hrs = nm.get('hours_until', 99) | float(99) -%}
                 {%- set lineup_col = '#22c55e' if lineup_ok else ('#ef4444' if hrs <= 12 else '#f59e0b') -%}
                 {%- set lineup_lbl = '✓ Lineup Set' if lineup_ok else ('⚠️ NO LINEUP (' ~ (hrs | round(0) | int) ~ 'h)' if hrs <= 12 else '● Lineup Pending') -%}
@@ -151,10 +154,10 @@ views:
           - type: markdown
             visibility:
               - condition: state
-                entity: sensor.hometrick_status
+                entity: sensor.my_club_match_status
                 state: LIVE
             content: |
-              {%- set events = (state_attr('sensor.hometrick_status', 'live') or {}).get('events') or [] -%}
+              {%- set events = (state_attr('sensor.my_club_match_status', 'live') or {}).get('events') or [] -%}
               {%- if events -%}
               <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
                 {%- for ev in (events | reverse | list)[:4] -%}
@@ -192,14 +195,18 @@ views:
 
           - type: markdown
             content: |
-              {%- set s = 'sensor.hometrick_status' -%}
-              {%- set pos = state_attr(s, 'league_position') -%}
-              {%- set series = state_attr(s, 'series_name') or '-' -%}
-              {%- set cash = state_attr(s, 'cash_eur') -%}
-              {%- set weekly = state_attr(s, 'weekly_net_eur') -%}
+              {%- set ms = 'sensor.my_club_match_status' -%}
+              {%- set cash_e = 'sensor.my_club_cash' -%}
+              {%- set pos_e = 'sensor.my_club_league_position' -%}
+              {%- set pos_raw = states(pos_e) -%}
+              {%- set pos = pos_raw if pos_raw not in ['unknown', 'unavailable'] else none -%}
+              {%- set series = state_attr(pos_e, 'series_name') or '-' -%}
+              {%- set cash_raw = states(cash_e) -%}
+              {%- set cash = cash_raw if cash_raw not in ['unknown', 'unavailable'] else none -%}
+              {%- set weekly = state_attr(cash_e, 'weekly_net_eur') -%}
               {%- set w_val = weekly | float(0) if weekly is not none else 0 -%}
               {%- set w_col = '#22c55e' if w_val >= 0 else '#ef4444' -%}
-              {%- set tr = state_attr(s, 'training') or {} -%}
+              {%- set tr = state_attr(ms, 'training') or {} -%}
               <table style="width: 100%; border-collapse: collapse; text-align: center; background: var(--secondary-background-color); border-radius: 12px; border: 1px solid var(--divider-color);">
                 <tr style="border-bottom: 1px solid var(--divider-color);">
                   <td style="width: 50%; padding: 8px 4px;">

@@ -13,7 +13,7 @@ flowchart TD
     subgraph HA["Home Assistant Layer (requires homeassistant)"]
         CF["config_flow.py (OAuth 1.0a PIN)"]
         COORD["coordinator.py (DataUpdateCoordinator)"]
-        SENS["sensor.py (sensor.hometrick_status)"]
+        SENS["sensor.py & binary_sensor.py (Club device entities)"]
         BUS["HA Event Bus (hometrick_match_event)"]
     end
 
@@ -73,7 +73,7 @@ stateDiagram-v2
     FINISHED --> IDLE: No further fixtures (6h poll)
 ```
 
-- **Entity contract:** `HattrickStatusSensor` pins `entity_id = "sensor.hometrick_status"` so Lovelace dashboards and automations can reference a stable entity ID.
+- **Entity contract:** All entities inherit from `HattrickEntity` (`_attr_has_entity_name = True` + Club `DeviceInfo` keyed by `team_id`), creating `sensor.<club>_match_status`, `sensor.<club>_next_kickoff`, `binary_sensor.<club>_lineup_set`, `sensor.<club>_cash`, `sensor.<club>_league_position`, and `sensor.<club>_reports` without hardcoded entity ID collisions across multiple teams. Heavy display blobs (`live`, `next_match`, `league_table`, `training`, and report bodies) are marked `_unrecorded_attributes`.
 - **Post-match export (opt-in):** Disabled by default (`auto_export_after_match` in integration options); when enabled, triggered once on the `LIVE -> FINISHED` transition via `_safe_export_markdown` (failures are logged and do not fail the coordinator refresh). Finished match details and lineups are cached in memory across exports.
 
 ## 3. Live Event Pipeline

@@ -54,7 +54,7 @@ All heavy dossier endpoints are called **only** inside `HattrickClient.export_ma
 
 ---
 
-## 4. Home Assistant `sensor.hometrick_status` (`fetch_status()`)
+## 4. Home Assistant Club Entities (`fetch_status()`)
 
 For completeness, the periodic Home Assistant sensor uses a minimal set of endpoints:
 

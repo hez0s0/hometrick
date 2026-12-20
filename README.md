@@ -2,7 +2,7 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1.0%2B-41BDF5.svg)
-![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)
+![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 
 A pure Python **HACS Custom Integration** and standalone **CLI report exporter** for the [Hattrick](https://www.hattrick.org/) CHPP API (read-only OAuth 1.0a via `pychpp`). Track live matches, trigger goal/card automations, and generate Markdown club & scouting reports natively inside Home Assistant — with zero extra containers.
 
@@ -26,7 +26,7 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 1. Open **HACS** in Home Assistant → **Integrations** → **⋮** (top right) → **Custom repositories**.
 2. Add `https://github.com/hez0s0/hometrick` with category **Integration**.
-3. Search for **Hattrick** and click **Download**.
+3. Search for **HomeTrick** and click **Download**.
 4. Restart Home Assistant.
 
 ---
@@ -35,10 +35,10 @@ A pure Python **HACS Custom Integration** and standalone **CLI report exporter**
 
 HomeTrick uses a strictly read-only OAuth 1.0a flow via its stateless signing proxy (no CHPP Consumer Key or Secret required):
 
-- In Home Assistant, go to **Settings → Devices & Services → Add Integration → Hattrick**.
+- In Home Assistant, go to **Settings → Devices & Services → Add Integration → HomeTrick**.
 - Open the OAuth authorisation link, approve read-only access, and paste back the OAuth PIN.
 
-> 🔒 **Privacy Disclosure (Proxy Mode):** Your Hattrick OAuth access token and secret transit the stateless OAuth signing proxy (Scaleway Serverless Functions, EU) in memory on each CHPP request so the proxy can compute the OAuth 1.0a HMAC-SHA1 signature. The proxy stores no user tokens or secrets and logs only anonimous action data. If you prefer not to use the default proxy, and you own a Consumer Key and Secret, self-host your own instance (see [Scaleway Proxy Deployment Guide](docs/proxy-deployment.md)).
+> 🔒 **Privacy Disclosure (Proxy Mode):** Your Hattrick OAuth access token and secret transit the stateless OAuth signing proxy (Scaleway Serverless Functions, EU) in memory on each CHPP request so the proxy can compute the OAuth 1.0a HMAC-SHA1 signature. The proxy stores no user tokens or secrets and logs only anonymous action data. If you prefer not to use the default proxy, and you own a Consumer Key and Secret, self-host your own instance (see [Scaleway Proxy Deployment Guide](docs/proxy-deployment.md)).
 
 > 📸 **Screenshot Placeholder — Config Flow & OAuth Setup**
 > _Add a screenshot of the Home Assistant config flow / OAuth PIN step here (e.g., `docs/images/config-flow.png`)._
@@ -61,7 +61,7 @@ HomeTrick uses a strictly read-only OAuth 1.0a flow via its stateless signing pr
 Ready-to-use templates using only native Home Assistant features:
 
 - **Stock Lovelace Dashboard:** [`examples/dashboards/hometrick_dashboard.yaml`](examples/dashboards/hometrick_dashboard.yaml) — Built with standard cards (`markdown`, `conditional`, `entities`). Create a new dashboard in HA, open **Edit → Raw configuration editor**, and paste the file contents.
-- **Matchday Radio (TTS + Optional LLM):** [`blueprints/automation/hometrick_matchday_radio.yaml`](blueprints/automation/hometrick_matchday_radio.yaml) — Listens for `hometrick_match_event`, filters by event type, optionally rewrites the commentary via any HA Conversation/LLM agent (`conversation.process`), and speaks it via `tts.speak` on your `media_player`.
+- **Matchday Radio (TTS + Optional LLM):** [`examples/automation/hometrick_matchday_radio.yaml`](examples/automation/hometrick_matchday_radio.yaml) — Listens for `hometrick_match_event`, filters by event type, optionally rewrites the commentary via any HA Conversation/LLM agent (`conversation.process`), and speaks it via `tts.speak` on your `media_player`.
 
 > 📸 **Screenshot Placeholder — Markdown Report Output**
 > _Add a screenshot or preview of a generated Markdown report (`01_squad_and_training.md` or `02_next_match_scouting.md`) here (e.g., `docs/images/markdown-report.png`)._
@@ -130,7 +130,7 @@ Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-i
 hometrick/
 ├── custom_components/hometrick/  # HACS integration & shared HA-free CHPP client
 ├── proxy/                       # Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy
-├── blueprints/automation/       # Home Assistant automation blueprints (Matchday Radio)
+├── examples/automation/         # Home Assistant automation blueprints (Matchday Radio)
 ├── examples/dashboards/         # Stock Home Assistant Lovelace dashboard YAML
 ├── cli/                         # Standalone PC scripts (auth_cli.py, export_md.py)
 ├── tests/                       # pytest unit tests

@@ -154,6 +154,40 @@ export async function buildOAuthHeader(options: OAuthHeaderOptions): Promise<str
   return `${OAUTH_HEADER_PREFIX}${headerPairs.join(", ")}`;
 }
 
+/** Convert raw bytes to lowercase hex string. */
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Compute an HMAC-SHA256 hex digest using native Web Crypto. */
+export async function signHmacSha256Hex(message: string, secret: string): Promise<string> {
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    TEXT_ENCODER.encode(secret),
+    { name: HMAC_ALGORITHM, hash: SHA256_ALGORITHM },
+    false,
+    ["sign"],
+  );
+  const signatureBuffer = await crypto.subtle.sign(
+    HMAC_ALGORITHM,
+    cryptoKey,
+    TEXT_ENCODER.encode(message),
+  );
+  return bytesToHex(new Uint8Array(signatureBuffer));
+}
+
+/** Constant-time string comparison to avoid timing leaks on HMAC checks. */
+export function timingSafeEqual(left: string, right: string): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    diff |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return diff === 0;
+}
+
 /** Return the first `length` hex characters of SHA-256(value) for anonymous log correlation. */
 export async function sha256Prefix(
   value: string,
@@ -163,8 +197,5 @@ export async function sha256Prefix(
     return "";
   }
   const digest = await crypto.subtle.digest(SHA256_ALGORITHM, TEXT_ENCODER.encode(value));
-  const hex = Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  return hex.slice(0, length);
+  return bytesToHex(new Uint8Array(digest)).slice(0, length);
 }

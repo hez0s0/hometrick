@@ -21,14 +21,16 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from pychpp import CHPP
 import requests
 from requests.adapters import HTTPAdapter
+from requests.auth import AuthBase
 from urllib3.util.retry import Retry
 
-from .auth import default_proxy_url, exchange_pin, get_auth_url
+from .auth import build_proxy_headers, default_proxy_url, exchange_pin, get_auth_url
 from .const import (
     CHPP_LIVE_ACTION_VIEW_ALL,
     HEADER_CHPP_TOKEN,
@@ -99,6 +101,16 @@ def _convert_currency(amount: int, rate: float) -> int:
     return round(amount / rate) if rate > 0 else amount
 
 
+class _ProxyClientAuth(AuthBase):
+    """Attach fresh per-request HomeTrick client and HMAC headers to proxy requests."""
+
+    def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:
+        """Sign the outgoing proxy request path and method with a current timestamp."""
+        path = urlparse(request.url or "").path or PROXY_ROUTE_CHPP
+        request.headers.update(build_proxy_headers(request.method or "GET", path))
+        return request
+
+
 class ProxyCHPP(CHPP):
     """CHPP subclass that routes XML requests through the stateless OAuth signing proxy."""
 
@@ -127,6 +139,7 @@ class ProxyCHPP(CHPP):
                 HEADER_CHPP_TOKEN_SECRET: self.access_token_secret or "",
             }
         )
+        session.auth = _ProxyClientAuth()
         retry_strategy = Retry(total=5, redirect=5, backoff_factor=0.5)
         adapter = HTTPAdapter(max_retries=retry_strategy)
         session.mount("https://", adapter)

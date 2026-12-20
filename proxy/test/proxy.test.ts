@@ -9,12 +9,38 @@ import {
   percentEncode,
   sha256Prefix,
   signHmacSha1,
+  signHmacSha256Hex,
 } from "../src/oauth.ts";
 
 const TEST_ENV: Env = {
   CHPP_CONSUMER_KEY: "test_consumer_key",
   CHPP_CONSUMER_SECRET: "test_consumer_secret",
 };
+
+const FIXED_NOW_MS = 1_700_000_000_000;
+const FIXED_TIMESTAMP = String(Math.floor(FIXED_NOW_MS / 1000));
+const DEFAULT_CLIENT_APP = "hometrick/1.0.0-beta.1 (ha)";
+
+async function signedHeaders(
+  method: string,
+  path: string,
+  options: {
+    clientApp?: string;
+    timestamp?: string;
+    extra?: Record<string, string>;
+  } = {},
+): Promise<Record<string, string>> {
+  const clientApp = options.clientApp ?? DEFAULT_CLIENT_APP;
+  const timestamp = options.timestamp ?? FIXED_TIMESTAMP;
+  const payload = `${timestamp}:${method.toUpperCase()}:${path}:${clientApp}`;
+  const signature = await signHmacSha256Hex(payload, "hometrick-proxy-v1");
+  return {
+    "X-HomeTrick-Client": clientApp,
+    "X-HomeTrick-Timestamp": timestamp,
+    "X-HomeTrick-Signature": signature,
+    ...(options.extra ?? {}),
+  };
+}
 
 test("RFC 5849 Section 3.4 OAuth 1.0a HMAC-SHA1 signature test vector", async () => {
   // Known OAuth 1.0a test vector (RFC 5849 style)
@@ -69,9 +95,13 @@ test("POST /oauth/request_token signs upstream call and enforces read-only scope
   const logs: string[] = [];
 
   const response = await handleRequest(
-    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", { method: "POST" }),
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "POST",
+      headers: await signedHeaders("POST", "/oauth/request_token"),
+    }),
     TEST_ENV,
     {
+      nowMs: () => FIXED_NOW_MS,
       fetchImpl: async (input, init) => {
         captured.push({ url: String(input), init });
         return new Response("oauth_token=req_tok_123&oauth_token_secret=req_sec_456", {
@@ -101,6 +131,7 @@ test("POST /oauth/request_token signs upstream call and enforces read-only scope
   assert.equal(entry.file, "oauth/request_token");
   assert.equal(entry.status, 200);
   assert.equal(entry.client, "");
+  assert.equal(entry.client_app, DEFAULT_CLIENT_APP);
   assert.ok(!logs[0].includes("req_tok_123"));
   assert.ok(!logs[0].includes("test_consumer_secret"));
 });
@@ -109,10 +140,11 @@ test("POST /oauth/access_token validates body and exchanges PIN", async () => {
   const badResponse = await handleRequest(
     new Request("https://hometrick-proxy.deno.dev/oauth/access_token", {
       method: "POST",
+      headers: await signedHeaders("POST", "/oauth/access_token"),
       body: JSON.stringify({ request_token: "only_one" }),
     }),
     TEST_ENV,
-    { log: () => {} },
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
   );
   assert.equal(badResponse.status, 400);
 
@@ -120,7 +152,9 @@ test("POST /oauth/access_token validates body and exchanges PIN", async () => {
   const okResponse = await handleRequest(
     new Request("https://hometrick-proxy.deno.dev/oauth/access_token", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: await signedHeaders("POST", "/oauth/access_token", {
+        extra: { "Content-Type": "application/json" },
+      }),
       body: JSON.stringify({
         request_token: "req_tok",
         request_token_secret: "req_sec",
@@ -129,6 +163,7 @@ test("POST /oauth/access_token validates body and exchanges PIN", async () => {
     }),
     TEST_ENV,
     {
+      nowMs: () => FIXED_NOW_MS,
       fetchImpl: async (_input, init) => {
         capturedAuth = new Headers(init?.headers).get("Authorization") ?? "";
         return new Response("oauth_token=acc_tok&oauth_token_secret=acc_sec", { status: 200 });
@@ -147,9 +182,11 @@ test("POST /oauth/access_token validates body and exchanges PIN", async () => {
 
 test("GET /chpp signs request, streams XML, logs hashed client, and rejects missing headers", async () => {
   const missingHeaders = await handleRequest(
-    new Request("https://hometrick-proxy.deno.dev/chpp?file=teamdetails&version=3.6"),
+    new Request("https://hometrick-proxy.deno.dev/chpp?file=teamdetails&version=3.6", {
+      headers: await signedHeaders("GET", "/chpp"),
+    }),
     TEST_ENV,
-    { log: () => {} },
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
   );
   assert.equal(missingHeaders.status, 401);
 
@@ -162,14 +199,17 @@ test("GET /chpp signs request, streams XML, logs hashed client, and rejects miss
       "https://hometrick-proxy.deno.dev/chpp?file=live&actionType=viewAll&version=2.1",
       {
         method: "GET",
-        headers: {
-          "X-CHPP-Token": "user_access_token_xyz",
-          "X-CHPP-Token-Secret": "user_access_secret_xyz",
-        },
+        headers: await signedHeaders("GET", "/chpp", {
+          extra: {
+            "X-CHPP-Token": "user_access_token_xyz",
+            "X-CHPP-Token-Secret": "user_access_secret_xyz",
+          },
+        }),
       },
     ),
     TEST_ENV,
     {
+      nowMs: () => FIXED_NOW_MS,
       fetchImpl: async (input, init) => {
         upstreamUrl = String(input);
         upstreamAuth = new Headers(init?.headers).get("Authorization") ?? "";
@@ -208,25 +248,99 @@ test("GET /chpp signs request, streams XML, logs hashed client, and rejects miss
   assert.ok(!logs[0].includes("Authorization"));
 });
 
-test("route and method validation returns 404, 405, and 500 on missing secrets", async () => {
-  const notFound = await handleRequest(
-    new Request("https://hometrick-proxy.deno.dev/unknown"),
+test("client guard, allowlist, blocklist, and route validation return 403, 404, 405, and 500", async () => {
+  const missingClient = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", { method: "POST" }),
     TEST_ENV,
-    { log: () => {} },
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
+  );
+  assert.equal(missingClient.status, 403);
+
+  const wrongClient = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "POST",
+      headers: await signedHeaders("POST", "/oauth/request_token", { clientApp: "other/1.0 (ha)" }),
+    }),
+    TEST_ENV,
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
+  );
+  assert.equal(wrongClient.status, 403);
+
+  const staleTimestamp = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "POST",
+      headers: await signedHeaders("POST", "/oauth/request_token", {
+        timestamp: String(Number(FIXED_TIMESTAMP) - 301),
+      }),
+    }),
+    TEST_ENV,
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
+  );
+  assert.equal(staleTimestamp.status, 403);
+
+  const badSignature = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "POST",
+      headers: {
+        "X-HomeTrick-Client": DEFAULT_CLIENT_APP,
+        "X-HomeTrick-Timestamp": FIXED_TIMESTAMP,
+        "X-HomeTrick-Signature": "0".repeat(64),
+      },
+    }),
+    TEST_ENV,
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
+  );
+  assert.equal(badSignature.status, 403);
+
+  const disallowedFile = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/chpp?file=challenges&version=1.6", {
+      headers: await signedHeaders("GET", "/chpp", {
+        extra: { "X-CHPP-Token": "tok", "X-CHPP-Token-Secret": "sec" },
+      }),
+    }),
+    TEST_ENV,
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
+  );
+  assert.equal(disallowedFile.status, 403);
+
+  const blockedHash = await sha256Prefix("abuser_tok", 8);
+  const blockedClient = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/chpp?file=teamdetails&version=3.6", {
+      headers: await signedHeaders("GET", "/chpp", {
+        extra: { "X-CHPP-Token": "abuser_tok", "X-CHPP-Token-Secret": "abuser_sec" },
+      }),
+    }),
+    { ...TEST_ENV, BLOCKED_CLIENTS: ` deadbeef , ${blockedHash.toUpperCase()} ` },
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
+  );
+  assert.equal(blockedClient.status, 403);
+
+  const notFound = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/unknown", {
+      headers: await signedHeaders("GET", "/unknown"),
+    }),
+    TEST_ENV,
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
   );
   assert.equal(notFound.status, 404);
 
   const wrongMethod = await handleRequest(
-    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", { method: "GET" }),
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "GET",
+      headers: await signedHeaders("GET", "/oauth/request_token"),
+    }),
     TEST_ENV,
-    { log: () => {} },
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
   );
   assert.equal(wrongMethod.status, 405);
 
   const missingSecrets = await handleRequest(
-    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", { method: "POST" }),
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "POST",
+      headers: await signedHeaders("POST", "/oauth/request_token"),
+    }),
     { CHPP_CONSUMER_KEY: "", CHPP_CONSUMER_SECRET: "" },
-    { log: () => {} },
+    { log: () => {}, nowMs: () => FIXED_NOW_MS },
   );
   assert.equal(missingSecrets.status, 500);
 });
@@ -239,18 +353,23 @@ test("Scaleway adapter translates event and returns statusCode, headers, and bod
 
   try {
     let capturedUrl = "";
+    const scwHeaders = await signedHeaders("GET", "/chpp", {
+      clientApp: "hometrick/0.1.0 (cli)",
+      extra: {
+        "x-chpp-token": "tok_scw",
+        "x-chpp-token-secret": "sec_scw",
+      },
+    });
     const result = await scalewayHandle(
       {
         httpMethod: "GET",
         path: "/chpp",
         queryStringParameters: { file: "teamdetails", version: "3.6" },
-        headers: {
-          "x-chpp-token": "tok_scw",
-          "x-chpp-token-secret": "sec_scw",
-        },
+        headers: scwHeaders,
       },
       undefined,
       {
+        nowMs: () => FIXED_NOW_MS,
         fetchImpl: async (input) => {
           capturedUrl = String(input);
           return new Response("<HattrickData><TeamID>42</TeamID></HattrickData>", {

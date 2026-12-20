@@ -5,17 +5,24 @@
  * (`CHPP_CONSUMER_KEY`, `CHPP_CONSUMER_SECRET`) without storing user tokens.
  */
 
-import { buildOAuthHeader, sha256Prefix } from "./oauth.ts";
+import {
+  buildOAuthHeader,
+  sha256Prefix,
+  signHmacSha256Hex,
+  timingSafeEqual,
+} from "./oauth.ts";
 import { PROXY_VERSION } from "./version.ts";
 
 export interface Env {
   CHPP_CONSUMER_KEY: string;
   CHPP_CONSUMER_SECRET: string;
+  BLOCKED_CLIENTS?: string;
 }
 
 export interface ProxyDependencies {
   fetchImpl?: typeof fetch;
   log?: (line: string) => void;
+  nowMs?: () => number;
 }
 
 const HATTRICK_REQUEST_TOKEN_URL = "https://chpp.hattrick.org/oauth/request_token.ashx";
@@ -37,6 +44,36 @@ const HEADER_CONTENT_TYPE = "Content-Type";
 const HEADER_CACHE_CONTROL = "Cache-Control";
 const HEADER_CHPP_TOKEN = "X-CHPP-Token";
 const HEADER_CHPP_TOKEN_SECRET = "X-CHPP-Token-Secret";
+const HEADER_CLIENT = "X-HomeTrick-Client";
+const HEADER_TIMESTAMP = "X-HomeTrick-Timestamp";
+const HEADER_SIGNATURE = "X-HomeTrick-Signature";
+
+// Public HMAC salt deters casual probes and replay, not a secret against repo readers.
+const PROXY_CLIENT_SALT = "hometrick-proxy-v1";
+const CLIENT_ID_PATTERN = /^hometrick\/[\w.-]+ \((ha|cli)\)$/;
+const TIMESTAMP_PATTERN = /^\d+$/;
+const MAX_TIMESTAMP_SKEW_SECONDS = 300;
+
+const ALLOWED_CHPP_FILES = new Set([
+  "arenadetails",
+  "economy",
+  "fans",
+  "leaguedetails",
+  "leaguefixtures",
+  "live",
+  "matchdetails",
+  "matches",
+  "matchlineup",
+  "matchorders",
+  "players",
+  "stafflist",
+  "teamdetails",
+  "training",
+  "transfersteam",
+  "translations",
+  "youthplayerlist",
+  "youthteamdetails",
+]);
 
 const CONTENT_TYPE_JSON = "application/json; charset=utf-8";
 const CONTENT_TYPE_XML = "text/xml; charset=utf-8";
@@ -155,17 +192,68 @@ async function handleAccessToken(
   });
 }
 
+/** Parse comma-separated blocked client token hashes from environment configuration. */
+function parseBlockedClients(raw?: string): Set<string> {
+  if (!raw) {
+    return new Set();
+  }
+  return new Set(
+    raw
+      .split(",")
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.length > 0),
+  );
+}
+
+/** Verify HomeTrick client header format, timestamp freshness, and HMAC-SHA256 signature. */
+async function verifyClientRequest(
+  request: Request,
+  path: string,
+  nowMs: number,
+): Promise<boolean> {
+  const clientHeader = (request.headers.get(HEADER_CLIENT) ?? "").trim();
+  const timestampRaw = (request.headers.get(HEADER_TIMESTAMP) ?? "").trim();
+  const signature = (request.headers.get(HEADER_SIGNATURE) ?? "").trim().toLowerCase();
+  if (
+    !CLIENT_ID_PATTERN.test(clientHeader) ||
+    !TIMESTAMP_PATTERN.test(timestampRaw) ||
+    !signature
+  ) {
+    return false;
+  }
+
+  const timestampSeconds = Number(timestampRaw);
+  const nowSeconds = Math.floor(nowMs / 1000);
+  if (Math.abs(nowSeconds - timestampSeconds) > MAX_TIMESTAMP_SKEW_SECONDS) {
+    return false;
+  }
+
+  const payload = `${timestampRaw}:${request.method.toUpperCase()}:${path}:${clientHeader}`;
+  const expected = await signHmacSha256Hex(payload, PROXY_CLIENT_SALT);
+  return timingSafeEqual(signature, expected);
+}
+
 /** Sign and stream a single `GET /chpp` request to Hattrick without persisting user tokens. */
 async function handleChppProxy(
   request: Request,
   url: URL,
   env: Env,
   fetchImpl: typeof fetch,
+  clientHash: string,
 ): Promise<Response> {
+  const chppFile = (url.searchParams.get(PARAM_FILE) ?? "").trim().toLowerCase();
+  if (!ALLOWED_CHPP_FILES.has(chppFile)) {
+    return jsonResponse({ error: "CHPP file not allowed" }, 403);
+  }
+
   const token = (request.headers.get(HEADER_CHPP_TOKEN) ?? "").trim();
   const tokenSecret = (request.headers.get(HEADER_CHPP_TOKEN_SECRET) ?? "").trim();
   if (!token || !tokenSecret) {
     return jsonResponse({ error: "Missing X-CHPP-Token or X-CHPP-Token-Secret header" }, 401);
+  }
+
+  if (parseBlockedClients(env.BLOCKED_CLIENTS).has(clientHash)) {
+    return jsonResponse({ error: "Forbidden" }, 403);
   }
 
   const queryEntries = Array.from(url.searchParams.entries());
@@ -204,7 +292,8 @@ export async function handleRequest(
   env: Env,
   deps: ProxyDependencies = {},
 ): Promise<Response> {
-  const startMs = Date.now();
+  const nowFn = deps.nowMs ?? Date.now;
+  const startMs = nowFn();
   const fetchImpl = deps.fetchImpl ?? fetch;
   const log = deps.log ?? ((line: string) => console.log(line));
 
@@ -215,6 +304,9 @@ export async function handleRequest(
   }
   const path = url.pathname.slice(0, pathEnd) || ROOT_PATH;
   const tokenHeader = (request.headers.get(HEADER_CHPP_TOKEN) ?? "").trim();
+  const clientApp = (request.headers.get(HEADER_CLIENT) ?? "").trim();
+  // Hash once for both optional blocklist checks and anonymous log correlation.
+  const clientHash = await sha256Prefix(tokenHeader, CLIENT_HASH_PREFIX_LENGTH);
 
   let fileLabel = path.replace(/^\//, "") || ROOT_LOG_LABEL;
   let actionLabel = "";
@@ -223,6 +315,11 @@ export async function handleRequest(
   try {
     if (!env.CHPP_CONSUMER_KEY || !env.CHPP_CONSUMER_SECRET) {
       response = jsonResponse({ error: "Proxy consumer secrets are not configured" }, 500);
+      return response;
+    }
+
+    if (!(await verifyClientRequest(request, path, startMs))) {
+      response = jsonResponse({ error: "Forbidden" }, 403);
       return response;
     }
 
@@ -252,21 +349,20 @@ export async function handleRequest(
         response = jsonResponse({ error: "Method not allowed" }, 405);
         return response;
       }
-      response = await handleChppProxy(request, url, env, fetchImpl);
+      response = await handleChppProxy(request, url, env, fetchImpl, clientHash);
       return response;
     }
 
     return response;
   } finally {
-    // Log only an 8-hex-char SHA-256 prefix of the access token — never raw tokens, secrets, or headers.
-    const clientHash = await sha256Prefix(tokenHeader, CLIENT_HASH_PREFIX_LENGTH);
     log(
       JSON.stringify({
         file: fileLabel,
         action: actionLabel,
         client: clientHash,
+        client_app: clientApp,
         status: response.status,
-        ms: Date.now() - startMs,
+        ms: nowFn() - startMs,
         version: PROXY_VERSION,
       }),
     );

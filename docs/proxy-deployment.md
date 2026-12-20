@@ -6,8 +6,9 @@ HomeTrick includes a minimal, stateless TypeScript proxy in `proxy/` designed fo
 
 - **Stateless in-memory signing:** The function holds only the developer's `CHPP_CONSUMER_KEY` and `CHPP_CONSUMER_SECRET` as Scaleway Function Secrets.
 - **No token storage or caching:** User access tokens (`X-CHPP-Token` / `X-CHPP-Token-Secret`) transit the function strictly in memory to compute the OAuth 1.0a HMAC-SHA1 signature and are never persisted or logged. Every response returns `Cache-Control: no-store`.
-- **Read-only scope:** `POST /oauth/request_token` always enforces `oauth_callback=oob` and `scope=""` (strictly read-only CHPP access).
-- **Structured logs:** Each request emits one JSON line: `{"file","action","client","status","ms","version"}` where `client` is the first 8 hex characters of `SHA-256(access_token)` and `version` is `<UTC-date>-<short-git-sha>` stamped during CI deployment (`"dev"` locally). Raw tokens, secrets, PINs, and `Authorization` headers are never logged.
+- **Read-only scope & endpoint allowlist:** `POST /oauth/request_token` always enforces `oauth_callback=oob` and `scope=""` (strictly read-only CHPP access). `GET /chpp` only forwards the 18 read-only CHPP `file` endpoints HomeTrick uses.
+- **Client guard & blocklist:** Every route requires `X-HomeTrick-Client: hometrick/<version> (ha|cli)`, `X-HomeTrick-Timestamp` (within ±5 minutes), and an HMAC-SHA256 `X-HomeTrick-Signature` to deter casual crawlers and replay. An optional `BLOCKED_CLIENTS` environment variable (comma-separated 8-char `client` hashes from the logs) blocks abusive tokens immediately without redeploying.
+- **Structured logs:** Each request emits one JSON line: `{"file","action","client","client_app","status","ms","version"}` where `client` is the first 8 hex characters of `SHA-256(access_token)`, `client_app` is the `X-HomeTrick-Client` value, and `version` is `<UTC-date>-<short-git-sha>` stamped during CI deployment (`"dev"` locally). Raw tokens, secrets, PINs, and `Authorization` headers are never logged.
 - **Runtime-agnostic core:** `proxy/src/index.ts` and `proxy/src/oauth.ts` use only standard Web APIs (`Request`, `Response`, `fetch`, `crypto.subtle`) with zero runtime dependencies; `proxy/src/scaleway.ts` adapts Scaleway's `{ path, httpMethod, headers, queryStringParameters, body }` event to `handleRequest`.
 
 ## Endpoints
@@ -102,7 +103,7 @@ The existing function **Secrets** (`CHPP_CONSUMER_KEY` and `CHPP_CONSUMER_SECRET
 
 - **Smoke-check `request_token`:**
   ```powershell
-  curl.exe -i -X POST https://<namespace-id>-hometrick-proxy.functions.fnc.fr-par.scw.cloud/oauth/request_token
+  python -c "from custom_components.hometrick.auth import get_auth_url; print(get_auth_url(proxy_url='https://<namespace-id>-hometrick-proxy.functions.fnc.fr-par.scw.cloud'))"
   ```
-  You should receive HTTP `200` with JSON containing `url`, `request_token`, and `request_token_secret`.
-- **Live logs:** In the Scaleway Console, open your function -> **Logs** (Cockpit) to inspect the structured JSON lines (`file`, `action`, `client`, `status`, `ms`).
+  You should receive a dict containing `url`, `request_token`, and `request_token_secret`.
+- **Live logs:** In the Scaleway Console, open your function -> **Logs** (Cockpit) to inspect the structured JSON lines (`file`, `action`, `client`, `client_app`, `status`, `ms`, `version`). To ban a noisy token, add its `client` hash to the function's `BLOCKED_CLIENTS` environment variable.

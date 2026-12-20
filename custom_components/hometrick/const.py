@@ -3,10 +3,26 @@
 from __future__ import annotations
 
 from datetime import timedelta
+import json
+from pathlib import Path
 
 DOMAIN = "hometrick"
 PLATFORMS = ["sensor"]
 SENSOR_ENTITY_ID = "sensor.hometrick_status"
+
+
+def _load_manifest_version() -> str:
+    """Read the integration version from manifest.json as the single source of truth."""
+    manifest_path = Path(__file__).with_name("manifest.json")
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        version = str(data.get("version", "")).strip()
+        return version or "0.0.0"
+    except (OSError, ValueError):
+        return "0.0.0"
+
+
+APP_VERSION = _load_manifest_version()
 
 CONF_CONSUMER_KEY = "consumer_key"
 CONF_CONSUMER_SECRET = "consumer_secret"
@@ -34,6 +50,11 @@ PROXY_ROUTE_ACCESS_TOKEN = "/oauth/access_token"
 PROXY_ROUTE_CHPP = "/chpp"
 HEADER_CHPP_TOKEN = "X-CHPP-Token"
 HEADER_CHPP_TOKEN_SECRET = "X-CHPP-Token-Secret"
+HEADER_PROXY_CLIENT = "X-HomeTrick-Client"
+HEADER_PROXY_TIMESTAMP = "X-HomeTrick-Timestamp"
+HEADER_PROXY_SIGNATURE = "X-HomeTrick-Signature"
+# Public HMAC salt deters casual probes and replay, not a secret against repo readers.
+PROXY_CLIENT_SALT = "hometrick-proxy-v1"
 
 # Default stateless Scaleway Serverless Functions OAuth signing proxy URL (overridable via HOMETRICK_PROXY_URL).
 DEFAULT_PROXY_URL = "https://hometrickokxtq32r-hometrick-proxy.functions.fnc.fr-par.scw.cloud"

@@ -1850,9 +1850,17 @@ def test_proxy_oauth_helpers_call_worker_endpoints():
     assert mock_post.call_args_list[0].args[0] == (
         "https://hometrick-proxy.example.workers.dev/oauth/request_token"
     )
+    req_headers = mock_post.call_args_list[0].kwargs["headers"]
+    assert req_headers["X-HomeTrick-Client"].startswith("hometrick/")
+    assert req_headers["X-HomeTrick-Client"].endswith(" (cli)")
+    assert req_headers["X-HomeTrick-Timestamp"].isdigit()
+    assert len(req_headers["X-HomeTrick-Signature"]) == 64
     assert mock_post.call_args_list[1].args[0] == (
         "https://hometrick-proxy.example.workers.dev/oauth/access_token"
     )
+    acc_headers = mock_post.call_args_list[1].kwargs["headers"]
+    assert acc_headers["X-HomeTrick-Client"] == req_headers["X-HomeTrick-Client"]
+    assert len(acc_headers["X-HomeTrick-Signature"]) == 64
     assert mock_post.call_args_list[1].kwargs["json"] == {
         "request_token": "req1",
         "request_token_secret": "reqsec1",
@@ -1876,6 +1884,17 @@ def test_proxy_chpp_routes_requests_and_headers():
     assert client.chpp.session is not None
     assert client.chpp.session.headers["X-CHPP-Token"] == "user_tok"
     assert client.chpp.session.headers["X-CHPP-Token-Secret"] == "user_sec"
+    assert client.chpp.session.auth is not None
+
+    import requests
+
+    prepared = requests.Request(
+        "GET", "https://proxy.example.workers.dev/chpp?file=teamdetails&version=3.6"
+    ).prepare()
+    signed = client.chpp.session.auth(prepared)
+    assert signed.headers["X-HomeTrick-Client"].startswith("hometrick/")
+    assert signed.headers["X-HomeTrick-Timestamp"].isdigit()
+    assert len(signed.headers["X-HomeTrick-Signature"]) == 64
 
     fake_response = SimpleNamespace(
         status_code=200,

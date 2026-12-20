@@ -28,6 +28,7 @@ export interface ScalewayResponse {
 
 const ENV_CONSUMER_KEY = "CHPP_CONSUMER_KEY";
 const ENV_CONSUMER_SECRET = "CHPP_CONSUMER_SECRET";
+const ENV_BLOCKED_CLIENTS = "BLOCKED_CLIENTS";
 const PLACEHOLDER_ORIGIN = "https://proxy.local";
 const METHOD_GET = "GET";
 const METHOD_HEAD = "HEAD";
@@ -37,6 +38,7 @@ function readEnv(): Env {
   return {
     CHPP_CONSUMER_KEY: process.env[ENV_CONSUMER_KEY] ?? "",
     CHPP_CONSUMER_SECRET: process.env[ENV_CONSUMER_SECRET] ?? "",
+    BLOCKED_CLIENTS: process.env[ENV_BLOCKED_CLIENTS] ?? "",
   };
 }
 

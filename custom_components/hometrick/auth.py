@@ -2,19 +2,55 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import os
+import sys
+import time
 
 from pychpp import CHPP
 import requests
 
 from .const import (
+    APP_VERSION,
     DEFAULT_PROXY_URL,
     ENV_PROXY_URL,
+    HEADER_PROXY_CLIENT,
+    HEADER_PROXY_SIGNATURE,
+    HEADER_PROXY_TIMESTAMP,
+    PROXY_CLIENT_SALT,
     PROXY_ROUTE_ACCESS_TOKEN,
     PROXY_ROUTE_REQUEST_TOKEN,
 )
 
 _PROXY_TIMEOUT_SECONDS = 15
+
+
+def proxy_client_header() -> str:
+    """Build the HomeTrick proxy client identifier with runtime tag (`ha` or `cli`)."""
+    runtime = "ha" if "homeassistant" in sys.modules else "cli"
+    return f"hometrick/{APP_VERSION} ({runtime})"
+
+
+def build_proxy_headers(
+    method: str,
+    path: str,
+    timestamp: int | None = None,
+) -> dict[str, str]:
+    """Build client identification and timestamped HMAC-SHA256 headers for proxy calls."""
+    timestamp_str = str(int(time.time()) if timestamp is None else timestamp)
+    client_header = proxy_client_header()
+    payload = f"{timestamp_str}:{method.upper()}:{path}:{client_header}"
+    signature = hmac.new(
+        PROXY_CLIENT_SALT.encode("utf-8"),
+        payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return {
+        HEADER_PROXY_CLIENT: client_header,
+        HEADER_PROXY_TIMESTAMP: timestamp_str,
+        HEADER_PROXY_SIGNATURE: signature,
+    }
 
 
 def default_proxy_url() -> str:
@@ -34,6 +70,7 @@ def get_auth_url(
     if clean_proxy:
         response = requests.post(
             f"{clean_proxy}{PROXY_ROUTE_REQUEST_TOKEN}",
+            headers=build_proxy_headers("POST", PROXY_ROUTE_REQUEST_TOKEN),
             timeout=_PROXY_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
@@ -69,6 +106,7 @@ def exchange_pin(
     if clean_proxy:
         response = requests.post(
             f"{clean_proxy}{PROXY_ROUTE_ACCESS_TOKEN}",
+            headers=build_proxy_headers("POST", PROXY_ROUTE_ACCESS_TOKEN),
             json={
                 "request_token": request_token,
                 "request_token_secret": request_token_secret,

@@ -183,7 +183,7 @@ export function timingSafeEqual(left: string, right: string): boolean {
   }
   let diff = 0;
   for (let index = 0; index < left.length; index += 1) {
-    diff |= left.charCodeAt(index) ^ right.charCodeAt(index);
+    diff |= (left.codePointAt(index) ?? 0) ^ (right.codePointAt(index) ?? 0);
   }
   return diff === 0;
 }

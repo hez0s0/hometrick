@@ -4,7 +4,7 @@
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1.0%2B-41BDF5.svg)
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 
-A pure Python **HACS Custom Integration** and standalone **CLI report exporter** for the [Hattrick](https://www.hattrick.org/) CHPP API (read-only OAuth 1.0a via `pychpp`). Track live matches, trigger goal/card automations, and generate Markdown club & scouting reports natively inside Home Assistant — with zero extra containers.
+A **Home Assistant Marketplace Integration** and standalone **CLI report exporter** for the [Hattrick](https://www.hattrick.org/) CHPP API (read-only OAuth 1.0a via `pychpp`). Track live matches, trigger goal/card automations, and generate Markdown club & scouting reports natively inside Home Assistant — with zero extra containers.
 
 ![HomeTrick Home Dashboard Showcase](docs/images/home-showcase.jpg)
 

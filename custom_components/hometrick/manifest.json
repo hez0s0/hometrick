@@ -1,6 +1,9 @@
 {
   "domain": "hometrick",
   "name": "HomeTrick",
+  "categories": [
+    "media_entertainment.gaming"
+  ],
   "codeowners": [
     "@hez0s0"
   ],

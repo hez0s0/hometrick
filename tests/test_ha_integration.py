@@ -660,6 +660,7 @@ def test_config_flow_manual_step_and_error_paths(ha_modules, monkeypatch):
     ):
         to_pin = asyncio.run(flow.async_step_user({"consumer_key": "k", "consumer_secret": "s", "team_id": 123}))
         assert to_pin["step_id"] == "pin"
+        assert list(to_pin["data_schema"].keys()) == [("required", "pin_code", None)]
 
     # Empty PIN yields invalid_auth
     empty_pin = asyncio.run(flow.async_step_pin({"pin_code": "   "}))
@@ -669,19 +670,6 @@ def test_config_flow_manual_step_and_error_paths(ha_modules, monkeypatch):
     with patch.object(ha_modules.config_flow, "exchange_pin", side_effect=RuntimeError("bad pin")):
         bad_pin = asyncio.run(flow.async_step_pin({"pin_code": "123456"}))
         assert bad_pin["errors"] == {"base": "invalid_auth"}
-
-    # Override consumer credentials on PIN step re-requests OAuth URL
-    with patch.object(
-        ha_modules.config_flow,
-        "get_auth_url",
-        return_value={"url": "https://ht/auth2", "request_token": "rt2", "request_token_secret": "rs2"},
-    ) as mock_auth:
-        override = asyncio.run(
-            flow.async_step_pin({"pin_code": "", "consumer_key": "k2", "consumer_secret": "s2"})
-        )
-        mock_auth.assert_called_once_with("k2", "s2")
-        assert override["step_id"] == "pin"
-        assert override["errors"] == {}
 
 
 def test_coordinator_errors_match_switch_and_fallback_event(ha_modules):
@@ -829,6 +817,7 @@ def test_config_flow_proxy_mode_skips_consumer_keys_and_omits_secrets(ha_modules
         step1 = asyncio.run(flow.async_step_user())
         assert step1["type"] == "form"
         assert step1["step_id"] == "pin"
+        assert list(step1["data_schema"].keys()) == [("required", "pin_code", None)]
         assert "oauth_token=rt" in step1["description_placeholders"]["auth_url"]
 
         step2 = asyncio.run(flow.async_step_pin({"pin_code": "654321"}))

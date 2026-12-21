@@ -14,9 +14,7 @@
         "title": "Hattrick-Zugriff autorisieren",
         "description": "Öffne den Link unten, bestätige den Lesezugriff auf Hattrick und füge den Bestätigungs-PIN-Code ein:\n\n{auth_url}",
         "data": {
-          "pin_code": "Bestätigungs-PIN-Code",
-          "consumer_key": "Eigener CHPP Consumer Key (optional)",
-          "consumer_secret": "Eigenes CHPP Consumer Secret (optional)"
+          "pin_code": "Bestätigungs-PIN-Code"
         }
       }
     },

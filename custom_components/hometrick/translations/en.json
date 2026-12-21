@@ -14,9 +14,7 @@
         "title": "Authorise Hattrick Access",
         "description": "Open the link below, approve read-only access on Hattrick, and paste the verification PIN code:\n\n{auth_url}",
         "data": {
-          "pin_code": "Verification PIN Code",
-          "consumer_key": "Custom CHPP Consumer Key (optional)",
-          "consumer_secret": "Custom CHPP Consumer Secret (optional)"
+          "pin_code": "Verification PIN Code"
         }
       }
     },

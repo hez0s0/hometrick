@@ -4,7 +4,7 @@ Two-step OAuth flow:
     async_step_user (consumer key/secret, optional team_id)
             |  (auto-skipped when default/env keys exist and auth succeeds)
             v
-    request OAuth URL -> async_step_pin (PIN or credential override)
+    request OAuth URL -> async_step_pin (PIN)
             |
             v
     exchange PIN -> fetch_status(include_live=False) -> create config entry
@@ -174,16 +174,6 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(step_id=STEP_USER, data_schema=schema, errors=errors)
 
-    def _has_override_credentials(self, user_input: dict[str, Any]) -> tuple[str, str] | None:
-        """Return new consumer credentials if Step 2 submitted different non-empty keys."""
-        override_key = str(user_input.get(CONF_CONSUMER_KEY, "") or "").strip()
-        override_secret = str(user_input.get(CONF_CONSUMER_SECRET, "") or "").strip()
-        if not (override_key and override_secret):
-            return None
-        if override_key == self._consumer_key and override_secret == self._consumer_secret:
-            return None
-        return override_key, override_secret
-
     async def _async_create_team_entry(
         self, tokens: dict[str, str], status: dict[str, Any]
     ) -> FlowResult:
@@ -208,12 +198,7 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def _async_handle_pin_input(
         self, user_input: dict[str, Any]
     ) -> tuple[FlowResult | None, str | None]:
-        """Process PIN submission or consumer-credential override."""
-        # Allow switching consumer keys on Step 2 if default/env credentials fail or user prefers their own app.
-        override = self._has_override_credentials(user_input)
-        if override is not None:
-            return None, await self._async_request_auth(*override)
-
+        """Process PIN submission."""
         pin_code = str(user_input.get(CONF_PIN_CODE, "") or "").strip()
         if not pin_code:
             return None, ERROR_INVALID_AUTH
@@ -243,8 +228,6 @@ class HattrickConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema = vol.Schema(
             {
                 vol.Required(CONF_PIN_CODE): str,
-                vol.Optional(CONF_CONSUMER_KEY, default=""): str,
-                vol.Optional(CONF_CONSUMER_SECRET, default=""): str,
             }
         )
         return self.async_show_form(

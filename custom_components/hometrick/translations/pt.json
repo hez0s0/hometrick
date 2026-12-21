@@ -14,9 +14,7 @@
         "title": "Autorizar acesso ao Hattrick",
         "description": "Abra a ligação abaixo, aprove o acesso só de leitura no Hattrick e cole o código PIN de verificação:\n\n{auth_url}",
         "data": {
-          "pin_code": "Código PIN de verificação",
-          "consumer_key": "CHPP Consumer Key personalizada (opcional)",
-          "consumer_secret": "CHPP Consumer Secret personalizado (opcional)"
+          "pin_code": "Código PIN de verificação"
         }
       }
     },

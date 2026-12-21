@@ -14,9 +14,7 @@
         "title": "Hattrick-toegang autoriseren",
         "description": "Open de onderstaande link, keur alleen-lezen toegang op Hattrick goed en plak de verificatie-PIN-code:\n\n{auth_url}",
         "data": {
-          "pin_code": "Verificatie-PIN-code",
-          "consumer_key": "Aangepaste CHPP Consumer Key (optioneel)",
-          "consumer_secret": "Aangepaste CHPP Consumer Secret (optioneel)"
+          "pin_code": "Verificatie-PIN-code"
         }
       }
     },

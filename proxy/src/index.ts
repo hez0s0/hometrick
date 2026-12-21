@@ -47,12 +47,26 @@ const HEADER_CHPP_TOKEN_SECRET = "X-CHPP-Token-Secret";
 const HEADER_CLIENT = "X-HomeTrick-Client";
 const HEADER_TIMESTAMP = "X-HomeTrick-Timestamp";
 const HEADER_SIGNATURE = "X-HomeTrick-Signature";
+const HEADER_REAL_IP = "X-Real-IP";
+const HEADER_FORWARDED_FOR = "X-Forwarded-For";
+const HEADER_RETRY_AFTER = "Retry-After";
 
 // Public HMAC salt deters casual probes and replay, not a secret against repo readers.
 const PROXY_CLIENT_SALT = "hometrick-proxy-v1";
 const CLIENT_ID_PATTERN = /^hometrick\/[\w.-]+ \((ha|cli)\)$/;
 const TIMESTAMP_PATTERN = /^\d+$/;
 const MAX_TIMESTAMP_SKEW_SECONDS = 300;
+const OAUTH_RATE_LIMIT_MAX = 10;
+const OAUTH_RATE_LIMIT_WINDOW_MS = 60_000;
+const OAUTH_RATE_LIMIT_MAX_BUCKETS = 1000;
+
+interface RateBucket {
+  count: number;
+  resetAtMs: number;
+}
+
+// shortcut: in-memory per-instance counter resets on cold starts; move to Edge Services or Redis if spam outgrows max_scale.
+const oauthRateBuckets = new Map<string, RateBucket>();
 
 const ALLOWED_CHPP_FILES = new Set([
   "arenadetails",
@@ -91,14 +105,60 @@ const CLIENT_HASH_PREFIX_LENGTH = 8;
 const READ_ONLY_SCOPE = "";
 
 /** Build a JSON response with `Cache-Control: no-store` so auth payloads are never cached. */
-function jsonResponse(payload: Record<string, unknown>, status = 200): Response {
+function jsonResponse(
+  payload: Record<string, unknown>,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       [HEADER_CONTENT_TYPE]: CONTENT_TYPE_JSON,
       [HEADER_CACHE_CONTROL]: CACHE_CONTROL_NO_STORE,
+      ...extraHeaders,
     },
   });
+}
+
+function extractClientIp(request: Request): string {
+  const realIp = (request.headers.get(HEADER_REAL_IP) ?? "").trim();
+  if (realIp) {
+    return realIp;
+  }
+  const forwarded = (request.headers.get(HEADER_FORWARDED_FOR) ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  return forwarded.at(-1) ?? "unknown";
+}
+
+/** Return `Retry-After` seconds when an IP exceeds the OAuth rate limit, or `null` if allowed. */
+function checkOAuthRateLimit(clientIp: string, nowMs: number): number | null {
+  const existing = oauthRateBuckets.get(clientIp);
+  if (existing && nowMs < existing.resetAtMs) {
+    if (existing.count >= OAUTH_RATE_LIMIT_MAX) {
+      return Math.max(1, Math.ceil((existing.resetAtMs - nowMs) / 1000));
+    }
+    existing.count += 1;
+    return null;
+  }
+
+  if (oauthRateBuckets.size >= OAUTH_RATE_LIMIT_MAX_BUCKETS) {
+    for (const [key, bucket] of oauthRateBuckets) {
+      if (nowMs >= bucket.resetAtMs) {
+        oauthRateBuckets.delete(key);
+      }
+    }
+    if (oauthRateBuckets.size >= OAUTH_RATE_LIMIT_MAX_BUCKETS) {
+      const oldestKey = oauthRateBuckets.keys().next().value;
+      if (oldestKey !== undefined) {
+        oauthRateBuckets.delete(oldestKey);
+      }
+    }
+  }
+
+  oauthRateBuckets.set(clientIp, { count: 1, resetAtMs: nowMs + OAUTH_RATE_LIMIT_WINDOW_MS });
+  return null;
 }
 
 /** Start OAuth 1.0a PIN flow (`oauth_callback=oob`) and enforce strictly read-only `scope=""`. */
@@ -323,21 +383,24 @@ export async function handleRequest(
       return response;
     }
 
-    if (path === ROUTE_REQUEST_TOKEN) {
+    if (path === ROUTE_REQUEST_TOKEN || path === ROUTE_ACCESS_TOKEN) {
       if (request.method !== METHOD_POST) {
         response = jsonResponse({ error: "Method not allowed" }, 405);
         return response;
       }
-      response = await handleRequestToken(env, fetchImpl);
-      return response;
-    }
-
-    if (path === ROUTE_ACCESS_TOKEN) {
-      if (request.method !== METHOD_POST) {
-        response = jsonResponse({ error: "Method not allowed" }, 405);
+      const retryAfter = checkOAuthRateLimit(extractClientIp(request), startMs);
+      if (retryAfter !== null) {
+        response = jsonResponse(
+          { error: "Too many requests" },
+          429,
+          { [HEADER_RETRY_AFTER]: String(retryAfter) },
+        );
         return response;
       }
-      response = await handleAccessToken(request, env, fetchImpl);
+      response =
+        path === ROUTE_REQUEST_TOKEN
+          ? await handleRequestToken(env, fetchImpl)
+          : await handleAccessToken(request, env, fetchImpl);
       return response;
     }
 

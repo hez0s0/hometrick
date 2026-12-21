@@ -395,3 +395,55 @@ test("Scaleway adapter translates event and returns statusCode, headers, and bod
     else process.env.CHPP_CONSUMER_SECRET = prevSecret;
   }
 });
+
+test("OAuth endpoints rate limit bursts per IP and reset after window", async () => {
+  let upstreamCalls = 0;
+  const mockFetch: typeof fetch = async () => {
+    upstreamCalls += 1;
+    return new Response("oauth_token=req_tok&oauth_token_secret=req_sec", { status: 200 });
+  };
+
+  for (let index = 0; index < 10; index += 1) {
+    const allowed = await handleRequest(
+      new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+        method: "POST",
+        headers: await signedHeaders("POST", "/oauth/request_token", {
+          extra: { "X-Forwarded-For": "1.2.3.4, 203.0.113.10" },
+        }),
+      }),
+      TEST_ENV,
+      { nowMs: () => FIXED_NOW_MS, fetchImpl: mockFetch, log: () => {} },
+    );
+    assert.equal(allowed.status, 200);
+  }
+
+  const limited = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "POST",
+      headers: await signedHeaders("POST", "/oauth/request_token", {
+        extra: { "X-Real-IP": "203.0.113.10" },
+      }),
+    }),
+    TEST_ENV,
+    { nowMs: () => FIXED_NOW_MS + 10_000, fetchImpl: mockFetch, log: () => {} },
+  );
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get("Retry-After"), "50");
+  assert.equal(upstreamCalls, 10);
+
+  const afterWindowMs = FIXED_NOW_MS + 60_000;
+  const afterWindowTs = String(Math.floor(afterWindowMs / 1000));
+  const reset = await handleRequest(
+    new Request("https://hometrick-proxy.deno.dev/oauth/request_token", {
+      method: "POST",
+      headers: await signedHeaders("POST", "/oauth/request_token", {
+        timestamp: afterWindowTs,
+        extra: { "X-Real-IP": "203.0.113.10" },
+      }),
+    }),
+    TEST_ENV,
+    { nowMs: () => afterWindowMs, fetchImpl: mockFetch, log: () => {} },
+  );
+  assert.equal(reset.status, 200);
+  assert.equal(upstreamCalls, 11);
+});

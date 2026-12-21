@@ -537,7 +537,8 @@ def test_club_device_sensors_and_binary_sensor_states(ha_modules):
     }
 
     assert lineup_set._attr_unique_id == "entry_1_lineup_set"
-    assert lineup_set.is_on is False
+    initial_is_on = lineup_set.is_on
+    assert initial_is_on is False
     coordinator.data["next_match"]["lineup_set"] = True
     assert lineup_set.is_on is True
 

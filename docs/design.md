@@ -107,7 +107,7 @@ Language resolution order: explicit override (`--lang` / `HATTRICK_LANG` / servi
 
 ## 6. Stateless OAuth Signing Proxy & Privacy
 
-To let HACS and CLI users authorise via OAuth PIN without distributing the developer's CHPP consumer secret, HomeTrick supports an optional stateless TypeScript proxy in `proxy/` (deployed on Scaleway Serverless Functions in the EU):
+To let Marketplace and CLI users authorise via OAuth PIN without distributing the developer's CHPP consumer secret, HomeTrick supports an optional stateless TypeScript proxy in `proxy/` (deployed on Scaleway Serverless Functions in the EU):
 
 - **`ProxyCHPP` transport (`client.py`):** Subclasses `pychpp.CHPP`, points `base_url` at `<proxy_url>/chpp`, and replaces `open_session()` with a plain `requests.Session` carrying `X-CHPP-Token` and `X-CHPP-Token-Secret`. All existing `pychpp` XML models (`xml_team_details`, `xml_live`, `xml_players`, etc.) continue working unchanged.
 - **Zero consumer secrets in HA storage:** Proxy-mode config entries store only `proxy_url`, `access_token`, `access_token_secret`, `team_id`, and `team_name`. Legacy 4-credential entries remain supported in `async_setup_entry`.
@@ -116,5 +116,5 @@ To let HACS and CLI users authorise via OAuth PIN without distributing the devel
 ## 7. Design Constraints
 
 - **Read-only OAuth:** Never request write scopes; OAuth 1.0a stays strictly read-only.
-- **Zero extra containers:** Runs natively inside Home Assistant as a pure Python HACS custom integration.
+- **Zero extra containers:** Runs natively inside Home Assistant as a pure Python Marketplace custom integration.
 - **Zero secrets in git:** Credentials live in HA `.storage/core.config_entries` (production), gitignored `.env` (local CLI), or Scaleway Function Secrets.

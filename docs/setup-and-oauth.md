@@ -1,12 +1,42 @@
-# CHPP OAuth 1.0a Setup & CLI Usage
+# Home Assistant Marketplace & CHPP OAuth Setup
 
-## 1. OAuth Signing Proxy
+The preferred way to install and run **HomeTrick** is directly inside Home Assistant via the **Home Assistant Marketplace**. The standalone Python CLI is also available as a secondary method if you want to export Markdown dossiers on a PC without Home Assistant.
 
-HomeTrick authenticates via a stateless OAuth 1.0a signing proxy (Scaleway Serverless Functions, EU) so no CHPP Consumer Key or Secret is required. Your OAuth access tokens transit the proxy in memory to sign CHPP requests and are never stored by the proxy.
+## 1. Install via Home Assistant Marketplace (Recommended)
 
-See the [Scaleway Proxy Deployment Guide](proxy-deployment.md) if you want to deploy or self-host your own instance.
+1. Open **Home Assistant Marketplace** in Home Assistant -> **Integrations** -> **⋮** (top right) -> **Custom repositories**.
+2. Add `https://github.com/hez0s0/hometrick` with category **Integration**.
+3. Search for **HomeTrick** and click **Download**.
+4. Restart Home Assistant.
 
-## 2. Set Up Python Environment
+*(For manual deployment during development, copy `custom_components/hometrick` to `<ha-config>/custom_components/` and restart Home Assistant.)*
+
+```bash
+scp -r custom_components/hometrick <user>@<ha-host>:<ha-config>/custom_components/
+```
+
+## 2. Authorise with Hattrick (OAuth 1.0a PIN)
+
+HomeTrick authenticates via a stateless OAuth 1.0a signing proxy (Scaleway Serverless Functions, EU), so no CHPP Consumer Key or Secret is required. Your OAuth access tokens transit the proxy in memory to sign CHPP requests and are never stored by the proxy.
+
+1. In Home Assistant, go to **Settings -> Devices & Services -> Add Integration -> HomeTrick**.
+2. Open the printed OAuth authorisation link in your browser.
+3. Approve read-only access and copy the verification PIN code.
+4. Paste the PIN back into the Home Assistant setup flow.
+
+Tokens are stored automatically in Home Assistant's `.storage/core.config_entries`.
+
+To enable automatic post-match Markdown dossier exports, open **Settings -> Devices & Services -> HomeTrick -> Configure** and tick **Automatically export Markdown dossiers after matches finish**.
+
+See the [Scaleway Proxy Deployment Guide](proxy-deployment.md) if you want to deploy or self-host your own proxy instance.
+
+---
+
+## 3. Standalone Python CLI (Secondary / Optional)
+
+If you want to run the OAuth helper or export Markdown dossiers on a PC without Home Assistant installed, you can use the standalone CLI.
+
+### 3.1 Set Up Python Environment
 
 Requires Python 3.12+.
 
@@ -32,7 +62,7 @@ python -m pip install -e ".[dev]"
 
 *(On Windows, `tzdata` is installed automatically via `pyproject.toml` so `zoneinfo.ZoneInfo("Europe/Amsterdam")` works out of the box.)*
 
-## 3. Configure `.env`
+### 3.2 Configure `.env`
 
 ```bash
 cp .env.example .env
@@ -50,7 +80,7 @@ TEAM_ID=0
 HATTRICK_TIMEZONE=Europe/Amsterdam
 ```
 
-## 4. Generate Permanent Access Tokens (`cli.auth_cli`)
+### 3.3 Generate Permanent Access Tokens (`cli.auth_cli`)
 
 Run the interactive OAuth 1.0a out-of-band flow:
 
@@ -63,7 +93,7 @@ python -m cli.auth_cli
 3. Paste the PIN into the terminal prompt.
 4. Copy the printed `CHPP_ACCESS_TOKEN` and `CHPP_ACCESS_TOKEN_SECRET` values into `.env` (and back them up securely).
 
-## 5. Export Markdown Dossiers (`cli.export_md`)
+### 3.4 Export Markdown Dossiers (`cli.export_md`)
 
 Generate AI-ready Markdown dossiers for squad analysis and next-match scouting:
 
@@ -75,21 +105,9 @@ Optional arguments:
 - `--out <dir>`: custom output directory (default: `exports`).
 - `--team-id <id>`: target a specific club ID if you manage multiple teams (default: `TEAM_ID` from `.env`, or primary club when `0`).
 - `--series`: also generate `exports/03_series_and_strategy.md` (requires extra CHPP requests).
-- `--lang en|es|nl`: override report language (defaults to `HATTRICK_LANG` or your Hattrick account language).
+- `--lang <code>`: override report language (`en`, `es`, `nl`, `de`, `fr`, `it`, `pt`, `ca`, `gl`, `eu`; defaults to `HATTRICK_LANG` or your Hattrick account language).
 
 Outputs:
 - `exports/01_squad_and_training.md`
 - `exports/02_next_match_scouting.md`
 - `exports/03_series_and_strategy.md` (when `--series` is passed)
-
-## 6. Home Assistant Deployment
-
-The integration runs natively inside Home Assistant's Python event loop — no separate container or cross-compilation is needed:
-
-- **Via HACS:** Add this repository as a custom repository (Category: **Integration**), download **Hattrick**, and restart Home Assistant.
-- **Manual deploy during development:**
-  ```bash
-  scp -r custom_components/hometrick <user>@<ha-host>:<ha-config>/custom_components/
-  ```
-  Then restart Home Assistant.
-- **OAuth in Home Assistant:** Go to **Settings -> Devices & Services -> Add Integration -> Hattrick** and complete the PIN flow in the UI ConfigFlow (tokens are stored automatically in Home Assistant's `.storage/core.config_entries`).

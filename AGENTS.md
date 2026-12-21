@@ -1,6 +1,6 @@
-# ⚽ Hattrick Personal Analytics & HACS Integration (Python) — Agent Guide
+# ⚽ Hattrick Personal Analytics & Marketplace Integration (Python) — Agent Guide
 
-This repository contains a pure **Python 3.12+** **HACS Custom Integration** and standalone **CLI Markdown Exporter** connecting to the **Hattrick CHPP API** (OAuth 1.0a via `pychpp`) to:
+This repository contains a pure **Python 3.12+** **Home Assistant Marketplace Custom Integration** and standalone **CLI Markdown Exporter** connecting to the **Hattrick CHPP API** (OAuth 1.0a via `pychpp`) to:
 1. **Generate AI-Ready Markdown Dossiers** (squad skills, training progression, economy, and opponent tactical scouting) for LLM analysis.
 2. **Run Natively Inside Home Assistant** via `custom_components/hometrick/` (`DataUpdateCoordinator` exposing Club device entities — `match_status`, `next_kickoff`, `lineup_set`, `cash`, `league_position`, `reports` — with dynamic 6h idle / smart kickoff wakeup / 60s–5m event-aware `xml_live`-only live match polling — zero extra containers).
 
@@ -10,9 +10,9 @@ This repository contains a pure **Python 3.12+** **HACS Custom Integration** and
 
 | Component | Target Specification | Integration Impact |
 | :--- | :--- | :--- |
-| **Runtime** | Home Assistant (Python 3.12+) | Pure Python HACS integration; no cross-compilation or extra container |
+| **Runtime** | Home Assistant (Python 3.12+) | Pure Python Marketplace integration; no cross-compilation or extra container |
 | **Timezone** | Home Assistant local timezone (`zoneinfo`, e.g., `Europe/Amsterdam`) | All match kickoffs & timers normalised to local time |
-| **HA Deployment Path** | `<ha-config>/custom_components/hometrick/` | Installed via HACS or copied manually, then restart Home Assistant |
+| **HA Deployment Path** | `<ha-config>/custom_components/hometrick/` | Installed via Home Assistant Marketplace or copied manually, then restart Home Assistant |
 | **Secrets Policy** | Stored securely outside git | HA stores OAuth tokens in `.storage/core.config_entries` (no consumer secrets in proxy mode); PC CLI loads `.env`; proxy holds consumer secrets in Scaleway Function Secrets |
 | **Dashboard UI** | Lovelace dashboard (`examples/dashboards/hometrick_dashboard.yaml`) | Consumes Club device entities (`sensor.<club>_*`, `binary_sensor.<club>_lineup_set`) |
 
@@ -24,7 +24,7 @@ This repository contains a pure **Python 3.12+** **HACS Custom Integration** and
 hometrick/
 ├── AGENTS.md                        # Architecture & cross-repo context
 ├── pyproject.toml                   # Python 3.12+ metadata, dependencies (`pychpp`, `python-dotenv`), pytest config
-├── hacs.json                        # HACS custom integration manifest
+├── hacs.json                        # Home Assistant Marketplace manifest
 ├── .env.example                     # Template for HOMETRICK_PROXY_URL, CHPP_ACCESS_TOKEN, CHPP_ACCESS_TOKEN_SECRET, TEAM_ID
 ├── custom_components/
 │   └── hometrick/
@@ -43,7 +43,7 @@ hometrick/
 ├── tests/                           # pytest unit tests with mocked `pychpp` models
 ├── testdata/                        # Reference CHPP XML fixtures
 └── docs/
-    ├── setup-and-oauth.md           # CHPP OAuth & CLI setup guide
+    ├── setup-and-oauth.md           # Home Assistant Marketplace & CHPP OAuth setup guide (plus optional CLI)
     └── proxy-deployment.md          # Scaleway Serverless Functions proxy deployment & debugging guide
 ```
 

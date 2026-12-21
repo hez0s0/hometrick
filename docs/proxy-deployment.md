@@ -1,6 +1,6 @@
 # Scaleway Serverless Functions OAuth 1.0a Signing Proxy — Deployment & Debugging
 
-HomeTrick includes a minimal, stateless TypeScript proxy in `proxy/` designed for **Scaleway Serverless Functions** (France / EU, permanent free tier of 1M requests and 400,000 GB-s/month) so HACS and CLI users can authorise Hattrick access via OAuth PIN without ever needing the developer's `CHPP_CONSUMER_KEY` or `CHPP_CONSUMER_SECRET`.
+HomeTrick includes a minimal, stateless TypeScript proxy in `proxy/` designed for **Scaleway Serverless Functions** (France / EU, permanent free tier of 1M requests and 400,000 GB-s/month) so Marketplace and CLI users can authorise Hattrick access via OAuth PIN without ever needing the developer's `CHPP_CONSUMER_KEY` or `CHPP_CONSUMER_SECRET`.
 
 ## Architecture & Privacy
 

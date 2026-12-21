@@ -1,6 +1,6 @@
 # ⚽ HomeTrick — Hattrick for Home Assistant (`hometrick`)
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![marketplace_badge](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 ![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2024.1.0%2B-41BDF5.svg)
 ![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)
 
@@ -20,9 +20,9 @@ A **Home Assistant Marketplace Integration** and standalone **CLI report exporte
 
 ---
 
-## 📦 Installation (HACS)
+## 📦 Installation (Home Assistant Marketplace)
 
-1. Open **HACS** in Home Assistant → **Integrations** → **⋮** (top right) → **Custom repositories**.
+1. Open **Home Assistant Marketplace** in Home Assistant → **Integrations** → **⋮** (top right) → **Custom repositories**.
 2. Add `https://github.com/hez0s0/hometrick` with category **Integration**.
 3. Search for **HomeTrick** and click **Download**.
 4. Restart Home Assistant.
@@ -69,7 +69,7 @@ Ready-to-use templates using only native Home Assistant features:
 
 - **Minimal Starter Dashboard:** [`examples/dashboards/hometrick_dashboard.yaml`](examples/dashboards/hometrick_dashboard.yaml) — Simple stock cards (`markdown`, `conditional`, `entities`). Create a new dashboard in HA, open **Edit → Raw configuration editor**, and paste the file contents.
 - **Matchday Command Centre:** [`examples/dashboards/hometrick_matchday_dashboard.yaml`](examples/dashboards/hometrick_matchday_dashboard.yaml) — `sections` view focused on live matchday: adaptive scoreboard (`LIVE`, `FINISHED`, `SCHEDULED`), conditional match events timeline, economy/morale snapshot, training, sync status, and league standings (includes a sample `LIVE` state snippet for previewing/screenshots; HA's Markdown sanitiser renders HTML tables with default styling).
-- **Home Dashboard Showcase (Compact Widget):** [`examples/dashboards/hometrick_home_showcase.yaml`](examples/dashboards/hometrick_home_showcase.yaml) — Example everyday Home Assistant dashboard showing a drop-in compact HomeTrick HUD card alongside native clock, weather, lights, thermostat, and energy distribution cards. Optional `card-mod` (HACS) adds the dark frosted glass look shown above and is safely ignored without it. Replace the placeholder entity IDs (`my_club`, `climate.living_room`, `light.entrance`, `light.garden_floodlight`, `weather.home`) with your own.
+- **Home Dashboard Showcase (Compact Widget):** [`examples/dashboards/hometrick_home_showcase.yaml`](examples/dashboards/hometrick_home_showcase.yaml) — Example everyday Home Assistant dashboard showing a drop-in compact HomeTrick HUD card alongside native clock, weather, lights, thermostat, and energy distribution cards. Optional `card-mod` (Marketplace) adds the dark frosted glass look shown above and is safely ignored without it. Replace the placeholder entity IDs (`my_club`, `climate.living_room`, `light.entrance`, `light.garden_floodlight`, `weather.home`) with your own.
 - **Matchday Radio (TTS + Optional LLM):** [`examples/automation/hometrick_matchday_radio.yaml`](examples/automation/hometrick_matchday_radio.yaml) — Listens for `hometrick_match_event`, filters by event type, optionally rewrites the commentary via any HA Conversation/LLM agent (`conversation.process`), and speaks it via `tts.speak` on your `media_player`.
 - **Matchday Lights:** [`examples/automation/hometrick_matchday_lights.yaml`](examples/automation/hometrick_matchday_lights.yaml) — Flashes selected RGB lights on live `GOAL`, `CARD`, and `INJURY` events plus optional full-time win/draw/loss pulses, restoring the previous light state via `scene.create`.
 
@@ -142,7 +142,7 @@ Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-i
 
 ```text
 hometrick/
-├── custom_components/hometrick/  # HACS integration & shared HA-free CHPP client
+├── custom_components/hometrick/  # Home Assistant Marketplace integration & shared HA-free CHPP client
 ├── proxy/                       # Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy
 ├── examples/automation/         # Home Assistant automation blueprints (Matchday Radio, Matchday Lights)
 ├── examples/dashboards/         # Stock Home Assistant Lovelace dashboard YAML
@@ -150,7 +150,7 @@ hometrick/
 ├── tests/                       # pytest unit tests
 ├── testdata/                    # Reference CHPP XML fixtures
 ├── docs/                        # Setup & OAuth documentation
-├── hacs.json                    # HACS repository metadata
+├── hacs.json                    # Home Assistant Marketplace repository metadata
 └── pyproject.toml               # Python packaging & pytest config
 ```
 

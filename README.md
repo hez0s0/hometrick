@@ -6,9 +6,7 @@
 
 A pure Python **HACS Custom Integration** and standalone **CLI report exporter** for the [Hattrick](https://www.hattrick.org/) CHPP API (read-only OAuth 1.0a via `pychpp`). Track live matches, trigger goal/card automations, and generate Markdown club & scouting reports natively inside Home Assistant — with zero extra containers.
 
-> 📸 **Screenshot Placeholder — Dashboard & Live Match HUD**
-> _Add a screenshot of the Lovelace dashboard card here (e.g., `docs/images/dashboard-preview.png`)._
-<!-- ![Hattrick Lovelace Dashboard](https://raw.githubusercontent.com/hez0s0/hometrick/main/docs/images/dashboard-preview.png) -->
+![HomeTrick Home Dashboard Showcase](docs/images/home-showcase.jpg)
 
 ---
 
@@ -40,9 +38,11 @@ HomeTrick uses a strictly read-only OAuth 1.0a flow via its stateless signing pr
 
 > 🔒 **Privacy Disclosure (Proxy Mode):** Your Hattrick OAuth access token and secret transit the stateless OAuth signing proxy (Scaleway Serverless Functions, EU) in memory on each CHPP request so the proxy can compute the OAuth 1.0a HMAC-SHA1 signature. The proxy stores no user tokens or secrets and logs only anonymous action data. If you prefer not to use the default proxy, and you own a Consumer Key and Secret, self-host your own instance (see [Scaleway Proxy Deployment Guide](docs/proxy-deployment.md)).
 
-> 📸 **Screenshot Placeholder — Config Flow & OAuth Setup**
-> _Add a screenshot of the Home Assistant config flow / OAuth PIN step here (e.g., `docs/images/config-flow.png`)._
-<!-- ![Hattrick Config Flow](https://raw.githubusercontent.com/hez0s0/hometrick/main/docs/images/config-flow.png) -->
+![HomeTrick Config Flow](docs/images/config-flow.png)
+
+To enable automatic post-match Markdown dossier exports, open **Settings → Devices & Services → HomeTrick → Configure** and tick **Automatically export Markdown dossiers after matches finish**.
+
+![HomeTrick Options — Automatic Markdown Export](docs/images/options-export-md.png)
 
 ---
 
@@ -68,13 +68,18 @@ Each configured team creates a Club device (`<team_name>`) with native Home Assi
 Ready-to-use templates using only native Home Assistant features:
 
 - **Minimal Starter Dashboard:** [`examples/dashboards/hometrick_dashboard.yaml`](examples/dashboards/hometrick_dashboard.yaml) — Simple stock cards (`markdown`, `conditional`, `entities`). Create a new dashboard in HA, open **Edit → Raw configuration editor**, and paste the file contents.
-- **Matchday Command Centre:** [`examples/dashboards/hometrick_matchday_dashboard.yaml`](examples/dashboards/hometrick_matchday_dashboard.yaml) — Rich `sections` view focused on live matchday: adaptive scoreboard + match-clock bar, colour-coded event timeline, traffic-light lineup alert, economy KPIs, training bars, and zone-tinted league standings (includes a sample `LIVE` state snippet for previewing/screenshots).
-- **Home Dashboard Showcase (Compact Widget):** [`examples/dashboards/hometrick_home_showcase.yaml`](examples/dashboards/hometrick_home_showcase.yaml) — Example everyday Home Assistant dashboard showing a drop-in compact HomeTrick HUD card alongside native clock, weather, lights, thermostat, and media cards.
+- **Matchday Command Centre:** [`examples/dashboards/hometrick_matchday_dashboard.yaml`](examples/dashboards/hometrick_matchday_dashboard.yaml) — `sections` view focused on live matchday: adaptive scoreboard (`LIVE`, `FINISHED`, `SCHEDULED`), conditional match events timeline, economy/morale snapshot, training, sync status, and league standings (includes a sample `LIVE` state snippet for previewing/screenshots; HA's Markdown sanitiser renders HTML tables with default styling).
+- **Home Dashboard Showcase (Compact Widget):** [`examples/dashboards/hometrick_home_showcase.yaml`](examples/dashboards/hometrick_home_showcase.yaml) — Example everyday Home Assistant dashboard showing a drop-in compact HomeTrick HUD card alongside native clock, weather, lights, thermostat, and energy distribution cards. Optional `card-mod` (HACS) adds the dark frosted glass look shown above and is safely ignored without it. Replace the placeholder entity IDs (`my_club`, `climate.living_room`, `light.entrance`, `light.garden_floodlight`, `weather.home`) with your own.
 - **Matchday Radio (TTS + Optional LLM):** [`examples/automation/hometrick_matchday_radio.yaml`](examples/automation/hometrick_matchday_radio.yaml) — Listens for `hometrick_match_event`, filters by event type, optionally rewrites the commentary via any HA Conversation/LLM agent (`conversation.process`), and speaks it via `tts.speak` on your `media_player`.
+- **Matchday Lights:** [`examples/automation/hometrick_matchday_lights.yaml`](examples/automation/hometrick_matchday_lights.yaml) — Flashes selected RGB lights on live `GOAL`, `CARD`, and `INJURY` events plus optional full-time win/draw/loss pulses, restoring the previous light state via `scene.create`.
 
-> 📸 **Screenshot Placeholder — Markdown Report Output**
-> _Add a screenshot or preview of a generated Markdown report (`01_squad_and_training.md` or `02_next_match_scouting.md`) here (e.g., `docs/images/markdown-report.png`)._
-<!-- ![Markdown Report Preview](https://raw.githubusercontent.com/hez0s0/hometrick/main/docs/images/markdown-report.png) -->
+> **Two-tab layout (`hometrick_dashboard.yaml`):**
+> - **Matchday & Club** (`⚽` icon, `/<dashboard>/hometrick`) — Live/next match, club economy, training, league standings, and the **Export** button (`hometrick.export_markdown`).
+> - **Reports** (`📄` icon, `/<dashboard>/reports`) — Displays the exported Markdown dossiers (`scouting_md`, `squad_md`, and optional `series_md`) from `sensor.<club>_reports`. If you use `?kiosk=`, the top tab bar is hidden; open `/<dashboard>/reports` directly to view reports.
+
+![Matchday & Club Tab](docs/images/dashboard-matchday-tab.png)
+
+![Reports Tab — Exported Markdown Dossiers](docs/images/dashboard-reports-tab.jpg)
 
 ---
 
@@ -139,7 +144,7 @@ Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-i
 hometrick/
 ├── custom_components/hometrick/  # HACS integration & shared HA-free CHPP client
 ├── proxy/                       # Stateless Scaleway Serverless Functions OAuth 1.0a signing proxy
-├── examples/automation/         # Home Assistant automation blueprints (Matchday Radio)
+├── examples/automation/         # Home Assistant automation blueprints (Matchday Radio, Matchday Lights)
 ├── examples/dashboards/         # Stock Home Assistant Lovelace dashboard YAML
 ├── cli/                         # Standalone PC scripts (auth_cli.py, export_md.py)
 ├── tests/                       # pytest unit tests

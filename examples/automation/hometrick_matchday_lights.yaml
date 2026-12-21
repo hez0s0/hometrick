@@ -1,0 +1,171 @@
+# Import in Home Assistant:
+#   Settings -> Automations & Scenes -> Blueprints -> Import Blueprint
+#   URL: https://github.com/hez0s0/hometrick/blob/main/examples/automation/hometrick_matchday_lights.yaml
+#   (Or copy this file to <ha-config>/blueprints/automation/hometrick/ and reload blueprints.)
+
+blueprint:
+  name: HomeTrick Matchday Lights
+  description: >
+    Flashes selected RGB lights on live Hattrick match events (goals, cards,
+    injuries) and optionally pulses the final result (win, draw, or loss) at
+    full time, then restores the lights to their previous state.
+  domain: automation
+  input:
+    status_sensor:
+      name: HomeTrick Match Status Sensor
+      description: Your club's Match Status sensor (sensor.<club>_match_status).
+      selector:
+        entity:
+          domain: sensor
+    lights:
+      name: Target Lights
+      description: RGB light(s) to flash during match events.
+      selector:
+        entity:
+          domain: light
+          multiple: true
+    event_types:
+      name: Event Types to React To
+      description: Filter which Hattrick event categories flash the lights.
+      default:
+        - GOAL
+        - CARD
+        - INJURY
+      selector:
+        select:
+          multiple: true
+          options:
+            - GOAL
+            - CARD
+            - INJURY
+    goal_color:
+      name: Goal / Win Colour
+      description: RGB colour used for goals and full-time wins.
+      default: [0, 255, 80]
+      selector:
+        color_rgb: {}
+    card_color:
+      name: Card / Draw Colour
+      description: RGB colour used for cards and full-time draws.
+      default: [255, 200, 0]
+      selector:
+        color_rgb: {}
+    injury_color:
+      name: Injury / Loss Colour
+      description: RGB colour used for injuries and full-time losses.
+      default: [255, 40, 0]
+      selector:
+        color_rgb: {}
+    flash_count:
+      name: Flash Count
+      description: Number of colour pulses per event.
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: slider
+    brightness_pct:
+      name: Flash Brightness
+      description: Peak brightness percentage during flashes.
+      default: 100
+      selector:
+        number:
+          min: 10
+          max: 100
+          unit_of_measurement: "%"
+          mode: slider
+    celebrate_result:
+      name: Full-Time Result Pulse
+      description: Pulse win/draw/loss colour when the match transitions LIVE -> FINISHED.
+      default: true
+      selector:
+        boolean: {}
+
+mode: queued
+max: 5
+
+variables:
+  status_sensor: !input status_sensor
+  event_types: !input event_types
+  goal_color: !input goal_color
+  card_color: !input card_color
+  injury_color: !input injury_color
+  brightness_pct: !input brightness_pct
+  celebrate_result: !input celebrate_result
+
+trigger:
+  - platform: event
+    event_type: hometrick_match_event
+    id: match_event
+  - platform: state
+    entity_id: !input status_sensor
+    from: "LIVE"
+    to: "FINISHED"
+    id: match_finished
+
+condition:
+  - condition: template
+    value_template: >-
+      {% if trigger.id == 'match_event' %}
+        {{ trigger.event.data.type in event_types }}
+      {% else %}
+        {{ celebrate_result }}
+      {% endif %}
+
+action:
+  - variables:
+      effect_color: >-
+        {% if trigger.id == 'match_event' %}
+          {% set ev_type = trigger.event.data.type %}
+          {% if ev_type == 'GOAL' %}
+            {{ goal_color }}
+          {% elif ev_type == 'CARD' %}
+            {{ card_color }}
+          {% else %}
+            {{ injury_color }}
+          {% endif %}
+        {% else %}
+          {% set live = state_attr(status_sensor, 'live') or {} %}
+          {% set team_name = state_attr(status_sensor, 'team_name') or '' %}
+          {% set is_home = live.get('home_team') == team_name %}
+          {% set our_goals = (live.get('home_goals', 0) if is_home else live.get('away_goals', 0)) | int(0) %}
+          {% set their_goals = (live.get('away_goals', 0) if is_home else live.get('home_goals', 0)) | int(0) %}
+          {% if our_goals > their_goals %}
+            {{ goal_color }}
+          {% elif our_goals == their_goals %}
+            {{ card_color }}
+          {% else %}
+            {{ injury_color }}
+          {% endif %}
+        {% endif %}
+  - action: scene.create
+    data:
+      scene_id: hometrick_matchday_lights_before
+      snapshot_entities: !input lights
+  - repeat:
+      count: !input flash_count
+      sequence:
+        - action: light.turn_on
+          target:
+            entity_id: !input lights
+          data:
+            rgb_color: "{{ effect_color }}"
+            brightness_pct: "{{ brightness_pct }}"
+            transition: 0.2
+        - delay:
+            milliseconds: 500
+        - action: light.turn_on
+          target:
+            entity_id: !input lights
+          data:
+            rgb_color: "{{ effect_color }}"
+            brightness_pct: 15
+            transition: 0.2
+        - delay:
+            milliseconds: 500
+  - action: scene.turn_on
+    target:
+      entity_id: scene.hometrick_matchday_lights_before
+    data:
+      transition: 1

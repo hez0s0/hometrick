@@ -151,7 +151,7 @@ views:
           - entity: sensor.my_club_reports
             name: Last Report Export
           - type: call-service
-            name: Export Markdown Dossiers
+            name: Export Reports (view in Reports tab)
             icon: mdi:file-document-arrow-right
             action_name: Export
             service: hometrick.export_markdown

@@ -367,33 +367,17 @@ views:
               {%- endif -%}
 
           - type: heading
-            heading: Reports & Sync
-            icon: mdi:file-document-outline
-
-          - type: button
-            name: Export Markdown Dossiers
-            icon: mdi:file-document-arrow-right
-            show_state: false
-            tap_action:
-              action: call-service
-              service: hometrick.export_markdown
-            grid_options:
-              columns: full
+            heading: Sync Status
+            icon: mdi:sync
 
           - type: markdown
             content: |
               {%- set ms = 'sensor.my_club_match_status' -%}
               {%- set updated = state_attr(ms, 'last_updated') or '-' -%}
               {%- set team_id = state_attr(ms, 'team_id') or '-' -%}
-              <table style="width: 100%; border-collapse: collapse; font-size: 11px; font-family: monospace; color: var(--secondary-text-color);">
-                <tr>
-                  <td style="text-align: left;">State: <strong style="color: var(--primary-text-color);">{{ states(ms) }}</strong></td>
-                  <td style="text-align: right;">Team #{{ team_id }}</td>
-                </tr>
-                <tr>
-                  <td colspan="2" style="padding-top: 4px;">Last sync: {{ updated }}</td>
-                </tr>
-              </table>
+              **State:** `{{ states(ms) }}` &nbsp;·&nbsp; **Team:** `#{{ team_id }}`
+
+              **Last sync:** {{ updated }}
 
       # ------------------------------------------------------------------------
       # SECTION 4 (RIGHT): Zone-Tinted League Standings Table

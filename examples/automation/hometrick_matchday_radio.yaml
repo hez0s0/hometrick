@@ -1,3 +1,8 @@
+# Import in Home Assistant:
+#   Settings -> Automations & Scenes -> Blueprints -> Import Blueprint
+#   URL: https://github.com/hez0s0/hometrick/blob/main/examples/automation/hometrick_matchday_radio.yaml
+#   (Or copy this file to <ha-config>/blueprints/automation/hometrick/ and reload blueprints.)
+
 blueprint:
   name: HomeTrick Matchday Radio (TTS + Optional LLM)
   description: >

@@ -77,9 +77,9 @@ Ready-to-use templates using only native Home Assistant features:
 > - **Matchday & Club** (`⚽` icon, `/<dashboard>/hometrick`) — Live/next match, club economy, training, league standings, and the **Export** button (`hometrick.export_markdown`).
 > - **Reports** (`📄` icon, `/<dashboard>/reports`) — Displays the exported Markdown dossiers (`scouting_md`, `squad_md`, and optional `series_md`) from `sensor.<club>_reports`. If you use `?kiosk=`, the top tab bar is hidden; open `/<dashboard>/reports` directly to view reports.
 
-![Matchday & Club Tab](docs/images/dashboard-matchday-tab.png)
+![Matchday & Club Tab](docs/images/dashboard-matchday-tab-v2.png)
 
-![Reports Tab — Exported Markdown Dossiers](docs/images/dashboard-reports-tab.jpg)
+![Reports Tab — Exported Markdown Dossiers](docs/images/dashboard-reports-tab-v2.jpg)
 
 ---
 

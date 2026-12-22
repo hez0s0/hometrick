@@ -1,6 +1,6 @@
 export_markdown:
   name: Export Markdown Dossiers
-  description: Generate Hattrick squad/training and next-match scouting Markdown files.
+  description: Generate Hattrick squad/training, next-match scouting, and series/strategy Markdown files.
   fields:
     output_dir:
       name: Output Directory

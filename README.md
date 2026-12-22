@@ -15,7 +15,7 @@ A **Home Assistant Marketplace Integration** and standalone **CLI report exporte
 - **Smart Match Polling (`sensor.<club>_match_status`)** — Polls every **6 hours** when idle (1h within 6h of kickoff if lineup is unset), wakes automatically at `kickoff - 5m`, and switches to **60s–5m event-aware polling** (`xml_live` only, sleeping to `next_event_minute`) during live matches.
 - **Live Match Events (`hometrick_match_event`)** — Fires `GOAL`, `CARD`, `INJURY`, and `INFO` events for Home Assistant automations and notifications.
 - **Matchday Radio Blueprint** — Included TTS + optional LLM commentary blueprint that announces live match events on your media players.
-- **Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and optional `03_series_and_strategy.md` on demand via `hometrick.export_markdown` / CLI, or optionally after matches (`LIVE -> FINISHED`, opt-in in integration options) with finished-match caching.
+- **Markdown Reports** — Generates `01_squad_and_training.md`, `02_next_match_scouting.md`, and `03_series_and_strategy.md` on demand via `hometrick.export_markdown` / CLI, or optionally after matches (`LIVE -> FINISHED`, opt-in in integration options) with finished-match caching.
 - **Multi-language (i18n)** — Supports 10 languages: **English (`en`)**, **Spanish (`es`)**, **Dutch (`nl`)**, **German (`de`)**, **French (`fr`)**, **Italian (`it`)**, **Portuguese (`pt`)**, **Catalan (`ca`)**, **Galician (`gl`)**, and **Basque (`eu`)**. Game terms are auto-detected from your Hattrick account via CHPP `translations.xml`, with optional overrides (`--lang` / `HATTRICK_LANG` / service `language`).
 
 ---
@@ -59,7 +59,7 @@ Each configured team creates a Club device (`<team_name>`) with native Home Assi
 | **Sensor** | `sensor.<club>_league_position` | Current league table rank (`measurement`) with `series_name`, `team_spirit`, `confidence`, and `fan_mood` attributes. |
 | **Sensor** | `sensor.<club>_reports` | Latest exported Markdown dossiers (`squad_md`, `scouting_md`, `series_md`, excluded from Recorder) for Lovelace `markdown` cards. |
 | **Event** | `hometrick_match_event` | Fired during live matches with `GOAL`, `CARD`, `INJURY`, or `INFO` payloads. |
-| **Service** | `hometrick.export_markdown` | Generates Markdown squad, scouting, and optional series reports on demand (supports `language` override). |
+| **Service** | `hometrick.export_markdown` | Generates Markdown squad, scouting, and series reports on demand (supports `language` override). |
 
 ---
 
@@ -75,7 +75,7 @@ Ready-to-use templates using only native Home Assistant features:
 
 > **Two-tab layout (`hometrick_dashboard.yaml`):**
 > - **Matchday & Club** (`⚽` icon, `/<dashboard>/hometrick`) — Live/next match, club economy, training, league standings, and the **Export** button (`hometrick.export_markdown`).
-> - **Reports** (`📄` icon, `/<dashboard>/reports`) — Displays the exported Markdown dossiers (`scouting_md`, `squad_md`, and optional `series_md`) from `sensor.<club>_reports`. If you use `?kiosk=`, the top tab bar is hidden; open `/<dashboard>/reports` directly to view reports.
+> - **Reports** (`📄` icon, `/<dashboard>/reports`) — Displays the exported Markdown dossiers (`scouting_md`, `squad_md`, and `series_md`) from `sensor.<club>_reports`. If you use `?kiosk=`, the top tab bar is hidden; open `/<dashboard>/reports` directly to view reports.
 
 ![Matchday & Club Tab](docs/images/dashboard-matchday-tab-v2.png)
 
@@ -127,12 +127,11 @@ With `.venv` activated:
 | Command | Description |
 | :--- | :--- |
 | `python -m cli.auth_cli` | Interactive OAuth 1.0a flow (`request_token` -> PIN -> `access_token`) |
-| `python -m cli.export_md` | Generates `exports/01_squad_and_training.md` and `exports/02_next_match_scouting.md` |
-| `python -m cli.export_md --series` | Also generates `exports/03_series_and_strategy.md` (extra CHPP requests) |
+| `python -m cli.export_md` | Generates `exports/01_squad_and_training.md`, `exports/02_next_match_scouting.md`, and `exports/03_series_and_strategy.md` |
 | `python -m cli.export_md --lang es --out exports/es` | Export reports in Spanish (supports `en`, `es`, `nl`, `de`, `fr`, `it`, `pt`, `ca`, `gl`, `eu`) |
 | `python -m pytest -v` | Runs unit tests against mocked `pychpp` responses |
 
-Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-id <id>` (overrides `TEAM_ID`), `--series`, and `--lang <code>` (`en`, `es`, `nl`, `de`, `fr`, `it`, `pt`, `ca`, `gl`, `eu`; defaults to `HATTRICK_LANG` or your Hattrick account language).
+Optional flags for `cli.export_md`: `--out <dir>` (default `exports`), `--team-id <id>` (overrides `TEAM_ID`), and `--lang <code>` (`en`, `es`, `nl`, `de`, `fr`, `it`, `pt`, `ca`, `gl`, `eu`; defaults to `HATTRICK_LANG` or your Hattrick account language).
 
 </details>
 

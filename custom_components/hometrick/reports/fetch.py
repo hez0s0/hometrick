@@ -609,11 +609,10 @@ def export_dossiers(
     team: Any,
     resolved_team_id: int,
     output_dir: str | Path = "exports",
-    include_series: bool = False,
     translator: Translator | None = None,
     match_cache: dict[tuple[Any, ...], Any] | None = None,
 ) -> dict[str, Path]:
-    """Generate `01_squad_and_training.md`, `02_next_match_scouting.md`, and optionally `03_series_and_strategy.md`."""
+    """Generate `01_squad_and_training.md`, `02_next_match_scouting.md`, and `03_series_and_strategy.md`."""
     translator = translator or default_translator()
     season, week = hattrick_season_week(now)
 
@@ -694,18 +693,16 @@ def export_dossiers(
     squad_path.write_text(squad_markdown, encoding="utf-8")
     scouting_path.write_text(scouting_markdown, encoding="utf-8")
 
-    result: dict[str, Path] = {"squad": squad_path, "scouting": scouting_path}
-    if include_series:
-        result["series"] = _export_series_report(
-            chpp,
-            local_timezone,
-            output_path,
-            now,
-            season,
-            week,
-            team,
-            resolved_team_id,
-            our_players,
-            translator=translator,
-        )
-    return result
+    series_path = _export_series_report(
+        chpp,
+        local_timezone,
+        output_path,
+        now,
+        season,
+        week,
+        team,
+        resolved_team_id,
+        our_players,
+        translator=translator,
+    )
+    return {"squad": squad_path, "scouting": scouting_path, "series": series_path}

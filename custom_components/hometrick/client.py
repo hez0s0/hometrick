@@ -645,10 +645,9 @@ class HattrickClient:
         self,
         output_dir: str | Path = "exports",
         team_id: int | None = None,
-        include_series: bool = False,
         language: str | None = None,
     ) -> dict[str, Path]:
-        """Generate `01_squad_and_training.md`, `02_next_match_scouting.md`, and optionally `03_series_and_strategy.md`."""
+        """Generate `01_squad_and_training.md`, `02_next_match_scouting.md`, and `03_series_and_strategy.md`."""
         now = self._now()
         team_details, team = self._resolve_team(team_id)
         translator = self._get_translator(team_details, language=language)
@@ -659,7 +658,6 @@ class HattrickClient:
             team=team,
             resolved_team_id=int(team.id),
             output_dir=output_dir,
-            include_series=include_series,
             translator=translator,
             match_cache=self._match_cache,
         )

@@ -104,10 +104,9 @@ python -m cli.export_md
 Optional arguments:
 - `--out <dir>`: custom output directory (default: `exports`).
 - `--team-id <id>`: target a specific club ID if you manage multiple teams (default: `TEAM_ID` from `.env`, or primary club when `0`).
-- `--series`: also generate `exports/03_series_and_strategy.md` (requires extra CHPP requests).
 - `--lang <code>`: override report language (`en`, `es`, `nl`, `de`, `fr`, `it`, `pt`, `ca`, `gl`, `eu`; defaults to `HATTRICK_LANG` or your Hattrick account language).
 
 Outputs:
 - `exports/01_squad_and_training.md`
 - `exports/02_next_match_scouting.md`
-- `exports/03_series_and_strategy.md` (when `--series` is passed)
+- `exports/03_series_and_strategy.md`

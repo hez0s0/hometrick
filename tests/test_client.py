@@ -542,10 +542,12 @@ def test_cli_entrypoints(monkeypatch, tmp_path, capsys):
         mock_client_cls.return_value.export_markdown.return_value = {
             "squad": tmp_path / "01_squad_and_training.md",
             "scouting": tmp_path / "02_next_match_scouting.md",
+            "series": tmp_path / "03_series_and_strategy.md",
         }
         assert export_md.main(["--out", str(tmp_path)]) == 0
         out = capsys.readouterr().out
         assert "01_squad_and_training.md" in out
+        assert "03_series_and_strategy.md" in out
 
 
 def test_export_markdown_enriches_squad_with_economy_staff_arena_fans_traits_and_youth(tmp_path):
@@ -717,7 +719,7 @@ def test_export_markdown_enriches_scouting_with_rival_context_and_match_orders(t
     assert "Attack on wings" in scouting_text
 
 
-def test_export_markdown_series_report_opt_in(tmp_path):
+def test_export_markdown_includes_series_report(tmp_path):
     now = datetime(2026, 11, 13, 19, 0, 0, tzinfo=TZ)
     chpp = _make_mock_chpp(matches=[])
     chpp.xml_league_fixtures.return_value = SimpleNamespace(
@@ -748,19 +750,11 @@ def test_export_markdown_series_report_opt_in(tmp_path):
     )
     client = HattrickClient(chpp_client=chpp, now_fn=lambda: now)
 
-    # Default: opt-out of heavy series report
-    default_paths = client.export_markdown(output_dir=tmp_path)
-    assert "series" not in default_paths
-    assert not (tmp_path / "03_series_and_strategy.md").exists()
-    chpp.xml_league_fixtures.assert_not_called()
-    chpp.xml_transfers_team.assert_not_called()
+    paths = client.export_markdown(output_dir=tmp_path)
+    assert "series" in paths
+    series_text = paths["series"].read_text(encoding="utf-8")
 
-    # Opt-in: include_series=True
-    series_paths = client.export_markdown(output_dir=tmp_path, include_series=True)
-    assert "series" in series_paths
-    series_text = series_paths["series"].read_text(encoding="utf-8")
-
-    assert series_paths["series"].name == "03_series_and_strategy.md"
+    assert paths["series"].name == "03_series_and_strategy.md"
     assert 'report: "03_series_and_strategy"' in series_text
     assert "V.123" in series_text
     assert "Other FC" in series_text
@@ -768,7 +762,7 @@ def test_export_markdown_series_report_opt_in(tmp_path):
     assert "Transfer" in series_text
 
 
-def test_cli_export_md_series_flag(monkeypatch, tmp_path, capsys):
+def test_cli_export_md_exports_all_three_dossiers(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("CHPP_CONSUMER_KEY", "ck")
     monkeypatch.setenv("CHPP_CONSUMER_SECRET", "cs")
     monkeypatch.setenv("CHPP_ACCESS_TOKEN", "at")
@@ -784,11 +778,10 @@ def test_cli_export_md_series_flag(monkeypatch, tmp_path, capsys):
             "scouting": tmp_path / "02_next_match_scouting.md",
             "series": tmp_path / "03_series_and_strategy.md",
         }
-        assert export_md.main(["--out", str(tmp_path), "--series"]) == 0
+        assert export_md.main(["--out", str(tmp_path)]) == 0
         mock_client_cls.return_value.export_markdown.assert_called_once_with(
             output_dir=str(tmp_path),
             team_id=123456,
-            include_series=True,
         )
         out = capsys.readouterr().out
         assert "03_series_and_strategy.md" in out
@@ -1234,6 +1227,7 @@ def test_auth_client_and_cli_error_paths(monkeypatch):
         mock_client_cls.return_value.export_markdown.return_value = {
             "squad": "01_squad_and_training.md",
             "scouting": "02_next_match_scouting.md",
+            "series": "03_series_and_strategy.md",
         }
         assert export_md.main(["--lang", "es"]) == 0
         assert mock_client_cls.return_value.export_markdown.call_args.kwargs["language"] == "es"
@@ -1955,6 +1949,7 @@ def test_cli_entrypoints_proxy_mode(monkeypatch, tmp_path):
     fake_client.export_markdown.return_value = {
         "squad": tmp_path / "01_squad_and_training.md",
         "scouting": tmp_path / "02_next_match_scouting.md",
+        "series": tmp_path / "03_series_and_strategy.md",
     }
     with (
         patch("cli.export_md.load_dotenv"),

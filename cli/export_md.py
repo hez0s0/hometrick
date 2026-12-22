@@ -1,4 +1,4 @@
-"""Standalone CLI to export Hattrick squad and next-match scouting Markdown dossiers."""
+"""Standalone CLI to export Hattrick squad, scouting, and series Markdown dossiers."""
 
 from __future__ import annotations
 
@@ -52,12 +52,6 @@ def main(argv: list[str] | None = None) -> int:
         help="Target Hattrick team ID (0 = primary club)",
     )
     parser.add_argument(
-        "--series",
-        action="store_true",
-        default=False,
-        help="Also export 03_series_and_strategy.md (extra CHPP requests)",
-    )
-    parser.add_argument(
         "--lang",
         choices=list(SUPPORTED_LANGS),
         default=os.getenv(ENV_LANGUAGE, "").strip().lower() or None,
@@ -88,15 +82,13 @@ def main(argv: list[str] | None = None) -> int:
     export_kwargs: dict = {
         "output_dir": args.out,
         "team_id": args.team_id or None,
-        "include_series": args.series,
     }
     if args.lang:
         export_kwargs["language"] = args.lang
     paths = client.export_markdown(**export_kwargs)
     print(f"Squad dossier:    {paths['squad']}")
     print(f"Scouting dossier: {paths['scouting']}")
-    if "series" in paths:
-        print(f"Series dossier:   {paths['series']}")
+    print(f"Series dossier:   {paths['series']}")
     return 0
 
 

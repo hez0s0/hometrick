@@ -103,7 +103,7 @@ Language resolution order: explicit override (`--lang` / `HATTRICK_LANG` / servi
 - **Graceful degradation:** Optional endpoints (`staff`, `arena`, `fans`, `youth`, `league_details`, `transfers`) go through `_safe_call`, returning `None` on failure instead of aborting the export.
 - **`matchorders` workaround:** `pychpp.xml_match_orders` raises `ValueError` when optional `PlayerOrderExtraInteger` elements are empty in XML. `_fetch_match_orders` catches `ValueError`, requests raw XML via `chpp.request`, and parses the needed fields directly.
 - **Sector matchups:** `scouting.py` pairs mirrored pitch flanks (for example, our right defence against the opponent's left attack) to compute head-to-head sector deltas.
-- **Series report opt-in:** `03_series_and_strategy.md` fetches squad data for every rival in the league, so it is opt-in (`--series`) to avoid unnecessary CHPP traffic on routine runs.
+- **Series report:** `03_series_and_strategy.md` is generated alongside the squad and scouting dossiers on every export (fetching rival squads, league fixtures, and club transfers); routine status polling never calls these endpoints.
 
 ## 6. Stateless OAuth Signing Proxy & Privacy
 

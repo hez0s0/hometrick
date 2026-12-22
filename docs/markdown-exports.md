@@ -8,7 +8,7 @@ This document maps every section in the generated Markdown dossiers (`exports/*.
 | :--- | :--- | :--- | :--- |
 | `01_squad_and_training.md` | `cli.export_md` / `hometrick.export_markdown` | Yes (on post-match `LIVE` -> `FINISHED` or manual service call) | Squad skills, traits, training, finances, staff, arena, fans, Youth Academy |
 | `02_next_match_scouting.md` | `cli.export_md` / `hometrick.export_markdown` | Yes | Upcoming fixture, submitted orders, sector comparison, recent 5 matches for both clubs |
-| `03_series_and_strategy.md` | `cli.export_md --series` (`include_series=True`) | No (opt-in) | Series standings, full schedule, all 8 clubs' squad TSI/wages, club transfer totals |
+| `03_series_and_strategy.md` | `cli.export_md` / `hometrick.export_markdown` | Yes | Series standings, full schedule, all 8 clubs' squad TSI/wages, club transfer totals |
 
 All heavy dossier endpoints are called **only** inside `HattrickClient.export_markdown()`, never inside the Home Assistant 15-minute / 60-second `fetch_status()` poll loop.
 
@@ -42,7 +42,7 @@ All heavy dossier endpoints are called **only** inside `HattrickClient.export_ma
 
 ---
 
-## 3. `03_series_and_strategy.md` (`--series` / `include_series=True`)
+## 3. `03_series_and_strategy.md`
 
 | Section | Extracted Data | `pychpp` Method | CHPP XML Endpoint |
 | :--- | :--- | :--- | :--- |
